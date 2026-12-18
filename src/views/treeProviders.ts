@@ -98,6 +98,21 @@ export class HomeOverviewProvider implements vscode.TreeDataProvider<DeepGitTree
         icon: 'list-ordered',
         command: { command: 'deepgit.openInteractiveRebasePreview', title: 'Open Interactive Rebase' }
       }),
+      new DeepGitTreeItem('3-Way Merge Conflict Editor', vscode.TreeItemCollapsibleState.None, {
+        description: 'Current / Base / Incoming',
+        icon: 'git-merge',
+        command: { command: 'deepgit.openMergeConflictEditor', title: 'Open Merge Conflict Editor' }
+      }),
+      new DeepGitTreeItem('Interactive PR Reviewer', vscode.TreeItemCollapsibleState.None, {
+        description: 'Diffs, comments & CI checks',
+        icon: 'git-pull-request',
+        command: { command: 'deepgit.openPrReviewer', title: 'Open Interactive PR Reviewer' }
+      }),
+      new DeepGitTreeItem('Dependency Graph & Symbol History', vscode.TreeItemCollapsibleState.None, {
+        description: 'Churn map & git log -S',
+        icon: 'type-hierarchy-sub',
+        command: { command: 'deepgit.openDependencyGraph', title: 'Open Dependency Graph' }
+      }),
       new DeepGitTreeItem('Generate Commit Message (AI)', vscode.TreeItemCollapsibleState.None, {
         description: aiMode,
         icon: 'sparkle',
@@ -120,6 +135,10 @@ export class HomeOverviewProvider implements vscode.TreeDataProvider<DeepGitTree
       new DeepGitTreeItem('Toggle Gutter Heatmap', vscode.TreeItemCollapsibleState.None, {
         icon: 'flame',
         command: { command: 'deepgit.toggleGutterHeatmap', title: 'Toggle Gutter Heatmap' }
+      }),
+      new DeepGitTreeItem('Toggle Gutter File Blame', vscode.TreeItemCollapsibleState.None, {
+        icon: 'person',
+        command: { command: 'deepgit.toggleGutterBlame', title: 'Toggle Gutter File Blame' }
       })
     ];
   }

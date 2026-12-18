@@ -152,6 +152,54 @@ export interface RebaseConflictFile {
   conflictCount: number;
 }
 
+export interface ConflictHunk {
+  index: number;
+  startLine: number;
+  endLine: number;
+  oursLabel: string;
+  theirsLabel: string;
+  ours: string;
+  base: string;
+  theirs: string;
+}
+
+export interface ConflictScanResult {
+  conflictedFiles: RebaseConflictFile[];
+  activeFile: string;
+  rawContent: string;
+  baseFileContent: string;
+  hunks: ConflictHunk[];
+}
+
+export interface SymbolHistoryHit {
+  hash: string;
+  shortHash: string;
+  author: string;
+  relativeTime: string;
+  subject: string;
+  files: ChangedFile[];
+}
+
+export interface DependencyNode {
+  id: string;
+  label: string;
+  group: string;
+  churnCount: number;
+  inDegree: number;
+  outDegree: number;
+}
+
+export interface DependencyEdge {
+  from: string;
+  to: string;
+}
+
+export interface DependencyGraphResult {
+  nodes: DependencyNode[];
+  edges: DependencyEdge[];
+  totalFiles: number;
+}
+
 export interface RebaseStateResult {
   inProgress: boolean;
   step: string;

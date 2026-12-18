@@ -5,9 +5,10 @@ use std::process::Command;
 
 use crate::protocol::{
     ActionResult, BlameFileResult, BlameLineInfo, BranchInfo, ChangedFile, CommitDetails,
-    CompareResult, FileHistoryPoint, GraphCommit, GraphEdge, GraphParams, GraphResult,
+    CompareResult, ConflictHunk, ConflictScanResult, DependencyEdge, DependencyGraphResult,
+    DependencyNode, FileHistoryPoint, GraphCommit, GraphEdge, GraphParams, GraphResult,
     LineHistoryPoint, MergeTreeResult, RebaseConflictFile, RebaseStateResult, ReflogEntry,
-    RepoHealthResult, StashInfo, WorkingChangesSummary, WorktreeInfo,
+    RepoHealthResult, StashInfo, SymbolHistoryHit, WorkingChangesSummary, WorktreeInfo,
 };
 
 pub trait GitEngine {
@@ -86,6 +87,26 @@ pub trait GitEngine {
     fn apply_patch(&self, repo_path: &str, patch_content: &str) -> Result<ActionResult, String>;
     fn get_staged_diff(&self, repo_path: &str) -> Result<String, String>;
     fn create_commit(&self, repo_path: &str, message: &str) -> Result<ActionResult, String>;
+    fn scan_conflicts(&self, repo_path: &str, file_path: &str) -> Result<ConflictScanResult, String>;
+    fn resolve_conflict(
+        &self,
+        repo_path: &str,
+        file_path: &str,
+        content: &str,
+        stage: bool,
+    ) -> Result<ActionResult, String>;
+    fn get_symbol_history(
+        &self,
+        repo_path: &str,
+        symbol: &str,
+        file_path: &str,
+        limit: usize,
+    ) -> Result<Vec<SymbolHistoryHit>, String>;
+    fn get_dependency_graph(
+        &self,
+        repo_path: &str,
+        max_files: usize,
+    ) -> Result<DependencyGraphResult, String>;
 }
 
 /// Hybrid Rust engine combining pure-Rust `gitoxide` (`gix`) repository discovery,
@@ -1234,6 +1255,392 @@ impl GitEngine for GixHybridEngine {
             message: "Created commit".to_string(),
         })
     }
+
+    fn scan_conflicts(&self, repo_path: &str, file_path: &str) -> Result<ConflictScanResult, String> {
+        let unmerged = self
+            .run_git(repo_path, &["diff", "--name-only", "--diff-filter=U"])
+            .unwrap_or_default();
+
+        let mut conflicted_files = Vec::new();
+        for p in unmerged.lines().filter(|l| !l.trim().is_empty()) {
+            let full = Path::new(repo_path).join(p);
+            let count = fs::read_to_string(&full)
+                .map(|c| c.matches("<<<<<<<").count())
+                .unwrap_or(0);
+            conflicted_files.push(RebaseConflictFile {
+                path: p.to_string(),
+                conflict_count: count.max(1),
+            });
+        }
+
+        let active_file = if !file_path.trim().is_empty() {
+            file_path.trim().replace('\\', "/")
+        } else {
+            conflicted_files
+                .first()
+                .map(|c| c.path.clone())
+                .unwrap_or_default()
+        };
+
+        if active_file.is_empty() {
+            return Ok(ConflictScanResult {
+                conflicted_files,
+                active_file: String::new(),
+                raw_content: String::new(),
+                base_file_content: String::new(),
+                hunks: Vec::new(),
+            });
+        }
+
+        let full_active = Path::new(repo_path).join(&active_file);
+        let raw_content = fs::read_to_string(&full_active)
+            .map_err(|e| format!("Failed to read {active_file}: {e}"))?;
+        let base_spec = format!(":1:{active_file}");
+        let base_file_content = self
+            .run_git(repo_path, &["show", &base_spec])
+            .unwrap_or_default();
+        let hunks = parse_conflict_hunks(&raw_content);
+
+        Ok(ConflictScanResult {
+            conflicted_files,
+            active_file,
+            raw_content,
+            base_file_content,
+            hunks,
+        })
+    }
+
+    fn resolve_conflict(
+        &self,
+        repo_path: &str,
+        file_path: &str,
+        content: &str,
+        stage: bool,
+    ) -> Result<ActionResult, String> {
+        let rel = file_path.trim().replace('\\', "/");
+        if rel.is_empty() || rel.contains("..") {
+            return Err("Invalid conflict file path".to_string());
+        }
+        let target = Path::new(repo_path).join(&rel);
+        fs::write(&target, content).map_err(|e| format!("Failed to write {rel}: {e}"))?;
+        if stage {
+            self.run_git(repo_path, &["add", "--", &rel])?;
+            return Ok(ActionResult {
+                ok: true,
+                message: format!("Saved and staged resolved file: {rel}"),
+            });
+        }
+        Ok(ActionResult {
+            ok: true,
+            message: format!("Saved resolution to {rel}"),
+        })
+    }
+
+    fn get_symbol_history(
+        &self,
+        repo_path: &str,
+        symbol: &str,
+        file_path: &str,
+        limit: usize,
+    ) -> Result<Vec<SymbolHistoryHit>, String> {
+        let sym = symbol.trim();
+        if sym.is_empty() {
+            return Ok(Vec::new());
+        }
+        let max_c = format!("--max-count={}", limit.clamp(1, 150));
+        let s_flag = format!("-S{sym}");
+        let mut args = vec![
+            "log",
+            &max_c,
+            "--numstat",
+            &s_flag,
+            "--format=__SYM__%x1f%H%x1f%h%x1f%an%x1f%cr%x1f%s",
+        ];
+        let trimmed_file = file_path.trim().replace('\\', "/");
+        if !trimmed_file.is_empty() {
+            args.push("--");
+            args.push(&trimmed_file);
+        }
+
+        let raw = self.run_git(repo_path, &args)?;
+        let mut hits: Vec<SymbolHistoryHit> = Vec::new();
+        for line in raw.lines() {
+            if let Some(rest) = line.strip_prefix("__SYM__\x1f") {
+                let parts: Vec<&str> = rest.split('\x1f').collect();
+                if parts.len() >= 5 {
+                    hits.push(SymbolHistoryHit {
+                        hash: parts[0].to_string(),
+                        short_hash: parts[1].to_string(),
+                        author: parts[2].to_string(),
+                        relative_time: parts[3].to_string(),
+                        subject: parts[4].to_string(),
+                        files: Vec::new(),
+                    });
+                }
+            } else if let Some(last) = hits.last_mut() {
+                let mut cols = line.split('\t');
+                if let (Some(a), Some(d), Some(p)) = (cols.next(), cols.next(), cols.next()) {
+                    last.files.push(ChangedFile {
+                        path: p.to_string(),
+                        status: "M".to_string(),
+                        additions: a.parse().unwrap_or(0),
+                        deletions: d.parse().unwrap_or(0),
+                    });
+                }
+            }
+        }
+        Ok(hits)
+    }
+
+    fn get_dependency_graph(
+        &self,
+        repo_path: &str,
+        max_files: usize,
+    ) -> Result<DependencyGraphResult, String> {
+        let ls_raw = self.run_git(repo_path, &["ls-files"])?;
+        let source_files: Vec<String> = ls_raw
+            .lines()
+            .map(|l| l.trim().replace('\\', "/"))
+            .filter(|p| is_graph_source_file(p))
+            .take(max_files.clamp(10, 300))
+            .collect();
+
+        let file_set: BTreeSet<String> = source_files.iter().cloned().collect();
+
+        // Collect recent commit churn counts per file.
+        let churn_raw = self
+            .run_git(repo_path, &["log", "--max-count=200", "--name-only", "--format="])
+            .unwrap_or_default();
+        let mut churn_map: HashMap<String, usize> = HashMap::new();
+        for line in churn_raw.lines().map(|l| l.trim()).filter(|l| !l.is_empty()) {
+            *churn_map.entry(line.to_string()).or_insert(0) += 1;
+        }
+
+        let mut edges: Vec<DependencyEdge> = Vec::new();
+        let mut edge_dedup: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut in_deg: HashMap<String, usize> = HashMap::new();
+        let mut out_deg: HashMap<String, usize> = HashMap::new();
+
+        for rel in &source_files {
+            let full = Path::new(repo_path).join(rel);
+            let content = match fs::read_to_string(&full) {
+                Ok(c) => c,
+                Err(_) => continue,
+            };
+            for target in extract_file_dependencies(rel, &content, &file_set) {
+                if &target != rel && edge_dedup.insert((rel.clone(), target.clone())) {
+                    *out_deg.entry(rel.clone()).or_insert(0) += 1;
+                    *in_deg.entry(target.clone()).or_insert(0) += 1;
+                    edges.push(DependencyEdge {
+                        from: rel.clone(),
+                        to: target,
+                    });
+                }
+            }
+        }
+
+        let nodes: Vec<DependencyNode> = source_files
+            .iter()
+            .map(|rel| {
+                let label = Path::new(rel)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(rel)
+                    .to_string();
+                let group = rel
+                    .split('/')
+                    .next()
+                    .unwrap_or("root")
+                    .to_string();
+                DependencyNode {
+                    id: rel.clone(),
+                    label,
+                    group,
+                    churn_count: *churn_map.get(rel).unwrap_or(&0),
+                    in_degree: *in_deg.get(rel).unwrap_or(&0),
+                    out_degree: *out_deg.get(rel).unwrap_or(&0),
+                }
+            })
+            .collect();
+
+        Ok(DependencyGraphResult {
+            total_files: nodes.len(),
+            nodes,
+            edges,
+        })
+    }
+}
+
+fn is_graph_source_file(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    (lower.ends_with(".ts")
+        || lower.ends_with(".tsx")
+        || lower.ends_with(".js")
+        || lower.ends_with(".jsx")
+        || lower.ends_with(".mjs")
+        || lower.ends_with(".rs")
+        || lower.ends_with(".py")
+        || lower.ends_with(".go"))
+        && !lower.ends_with(".d.ts")
+        && !lower.contains("node_modules/")
+        && !lower.contains("/target/")
+}
+
+pub fn extract_file_dependencies(
+    rel_path: &str,
+    content: &str,
+    known_files: &BTreeSet<String>,
+) -> Vec<String> {
+    let mut deps = Vec::new();
+    let dir = Path::new(rel_path)
+        .parent()
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_default();
+
+    for line in content.lines() {
+        let trimmed = line.trim();
+
+        // JS / TS relative imports: import ... from './foo' or require('./foo')
+        if let Some(spec) = extract_quoted_relative(trimmed) {
+            let candidate = normalize_rel_join(&dir, &spec);
+            for ext in ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", "/index.ts", "/index.js"] {
+                let with_ext = format!("{candidate}{ext}");
+                if known_files.contains(&with_ext) {
+                    deps.push(with_ext);
+                    break;
+                }
+            }
+        }
+
+        // Rust: mod foo; or use crate::foo
+        if let Some(rest) = trimmed.strip_prefix("mod ") {
+            if let Some(mod_name) = rest.strip_suffix(';').map(|s| s.trim()) {
+                for cand in [
+                    format!("{dir}/{mod_name}.rs"),
+                    format!("{dir}/{mod_name}/mod.rs"),
+                ] {
+                    let clean = cand.trim_start_matches('/').to_string();
+                    if known_files.contains(&clean) {
+                        deps.push(clean);
+                        break;
+                    }
+                }
+            }
+        } else if let Some(idx) = trimmed.find("use crate::") {
+            let rest = &trimmed[idx + "use crate::".len()..];
+            let seg = rest
+                .split(|c: char| c == ':' || c == ';' || c == '{' || c.is_whitespace())
+                .next()
+                .unwrap_or("");
+            if !seg.is_empty() {
+                for cand in [
+                    format!("rust/src/{seg}.rs"),
+                    format!("src/{seg}.rs"),
+                    format!("rust/src/{seg}/mod.rs"),
+                ] {
+                    if known_files.contains(&cand) {
+                        deps.push(cand);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    deps
+}
+
+fn extract_quoted_relative(line: &str) -> Option<String> {
+    if !(line.contains("from ") || line.contains("import ") || line.contains("require(")) {
+        return None;
+    }
+    for quote in ['\'', '"'] {
+        let pattern = format!("{quote}.");
+        if let Some(start) = line.find(&pattern) {
+            let after = &line[start + 1..];
+            if let Some(end) = after.find(quote) {
+                return Some(after[..end].to_string());
+            }
+        }
+    }
+    None
+}
+
+fn normalize_rel_join(base_dir: &str, rel_spec: &str) -> String {
+    let mut parts: Vec<String> = base_dir
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .collect();
+    for seg in rel_spec.split('/') {
+        if seg.is_empty() || seg == "." {
+            continue;
+        }
+        if seg == ".." {
+            parts.pop();
+        } else {
+            parts.push(seg.to_string());
+        }
+    }
+    parts.join("/")
+}
+
+pub fn parse_conflict_hunks(text: &str) -> Vec<ConflictHunk> {
+    let mut hunks = Vec::new();
+    let lines: Vec<&str> = text.lines().collect();
+    let mut i = 0;
+
+    while i < lines.len() {
+        if let Some(ours_lbl) = lines[i].strip_prefix("<<<<<<<") {
+            let start_line = i;
+            let ours_label = ours_lbl.trim().to_string();
+            let mut ours_lines = Vec::new();
+            let mut base_lines = Vec::new();
+            let mut theirs_lines = Vec::new();
+            let mut section = 0; // 0 = ours, 1 = base, 2 = theirs
+            let mut end_line = i;
+            let mut theirs_label = String::new();
+            let mut closed = false;
+
+            i += 1;
+            while i < lines.len() {
+                if lines[i].starts_with("|||||||") && section == 0 {
+                    section = 1;
+                } else if lines[i].starts_with("=======") && section != 2 {
+                    section = 2;
+                } else if let Some(th_lbl) = lines[i].strip_prefix(">>>>>>>") {
+                    theirs_label = th_lbl.trim().to_string();
+                    end_line = i;
+                    closed = true;
+                    break;
+                } else {
+                    match section {
+                        0 => ours_lines.push(lines[i]),
+                        1 => base_lines.push(lines[i]),
+                        _ => theirs_lines.push(lines[i]),
+                    }
+                }
+                i += 1;
+            }
+
+            if closed {
+                let idx = hunks.len();
+                hunks.push(ConflictHunk {
+                    index: idx,
+                    start_line,
+                    end_line,
+                    ours_label,
+                    theirs_label,
+                    ours: ours_lines.join("\n"),
+                    base: base_lines.join("\n"),
+                    theirs: theirs_lines.join("\n"),
+                });
+            }
+        }
+        i += 1;
+    }
+
+    hunks
 }
 
 fn parse_track_counts(track: &str) -> (usize, usize) {
@@ -1509,5 +1916,48 @@ mod tests {
         assert_eq!(parse_track_counts("[ahead 3, behind 2]"), (3, 2));
         assert_eq!(parse_track_counts("[ahead 1]"), (1, 0));
         assert_eq!(parse_track_counts(""), (0, 0));
+    }
+
+    #[test]
+    fn parses_two_way_and_diff3_conflicts() {
+        let sample = [
+            "fn main() {",
+            "<<<<<<< HEAD",
+            "    println!(\"ours\");",
+            "||||||| merged common ancestors",
+            "    println!(\"base\");",
+            "=======",
+            "    println!(\"theirs\");",
+            ">>>>>>> feat/branch",
+            "}",
+        ]
+        .join("\n");
+
+        let hunks = parse_conflict_hunks(&sample);
+        assert_eq!(hunks.len(), 1);
+        assert_eq!(hunks[0].ours_label, "HEAD");
+        assert_eq!(hunks[0].theirs_label, "feat/branch");
+        assert_eq!(hunks[0].ours, "    println!(\"ours\");");
+        assert_eq!(hunks[0].base, "    println!(\"base\");");
+        assert_eq!(hunks[0].theirs, "    println!(\"theirs\");");
+    }
+
+    #[test]
+    fn extracts_ts_and_rust_dependencies() {
+        let mut known = BTreeSet::new();
+        known.insert("src/extension.ts".to_string());
+        known.insert("src/core/rustClient.ts".to_string());
+        known.insert("rust/src/main.rs".to_string());
+        known.insert("rust/src/protocol.rs".to_string());
+
+        let ts_deps = extract_file_dependencies(
+            "src/extension.ts",
+            "import { RustSidecarClient } from './core/rustClient';",
+            &known,
+        );
+        assert_eq!(ts_deps, vec!["src/core/rustClient.ts".to_string()]);
+
+        let rs_deps = extract_file_dependencies("rust/src/main.rs", "mod protocol;", &known);
+        assert_eq!(rs_deps, vec!["rust/src/protocol.rs".to_string()]);
     }
 }

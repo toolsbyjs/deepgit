@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DeepGit v0.2.0 — Open-Source Rust-Powered Git Extension for VS Code</title>
+  <title>DeepGit v0.5.0 — Open-Source Rust-Powered Git Extension for VS Code</title>
   <meta name="description" content="Complete developer documentation, architecture infographics, JSON-RPC spec, AI subscription & BYOK guide, contribution guide, and MIT licensing for DeepGit." />
   <style>
     :root {
@@ -330,7 +330,7 @@
         <path d="M6 9v6M9 6h4a5 5 0 0 1 5 2" stroke="#93a4be" stroke-width="2" stroke-linecap="round"/>
       </svg>
       <span>DeepGit</span>
-      <span class="badge badge-cyan">v0.2.0</span>
+      <span class="badge badge-cyan">v0.5.0</span>
       <span class="badge badge-green">MIT</span>
     </div>
     <div class="topbar-spacer"></div>
@@ -358,9 +358,9 @@
       </div>
       <div class="nav-group">
         <div class="nav-title">Developer API</div>
-        <a class="nav-link" href="#commands">Commands (21)</a>
-        <a class="nav-link" href="#configuration">Configuration (14)</a>
-        <a class="nav-link" href="#rpc-protocol">Rust JSON-RPC Spec (39)</a>
+        <a class="nav-link" href="#commands">Commands (27)</a>
+        <a class="nav-link" href="#configuration">Configuration (18)</a>
+        <a class="nav-link" href="#rpc-protocol">Rust JSON-RPC Spec (43)</a>
       </div>
       <div class="nav-group">
         <div class="nav-title">Release &amp; Governance</div>
@@ -398,7 +398,7 @@
 
         <div class="grid-4">
           <div class="card">
-            <div class="stat-num">39</div>
+            <div class="stat-num">43</div>
             <div class="stat-label">Typed Rust JSON-RPC Methods (<code>deepgit-core</code>)</div>
           </div>
           <div class="card">
@@ -406,7 +406,7 @@
             <div class="stat-label">AI Modes: Subscriptions + Local Ollama + BYOK</div>
           </div>
           <div class="card">
-            <div class="stat-num">1.57 MB</div>
+            <div class="stat-num">~1.7 MB</div>
             <div class="stat-label">Packaged <code>.vsix</code> incl. Release Rust Binary</div>
           </div>
           <div class="card">
@@ -686,16 +686,16 @@
         <h2>6. Interactive Rebase, Worktrees &amp; Reflog Recovery</h2>
         <div class="grid-3">
           <div class="card">
-            <h3 style="margin-top:0;">Visual Rebase Editor</h3>
-            <p>Registers as default <code>CustomTextEditorProvider</code> for <code>**/git-rebase-todo</code>. Drag-and-drop or move commits with <code>↑/↓</code>, switch actions, edit <code>reword</code> messages inline, and inspect live conflicted files.</p>
+            <h3 style="margin-top:0;">3-Way Visual Merge Conflict Editor</h3>
+            <p>Parses 2-way &amp; <code>diff3</code> (<code>|||||||</code>) + stage <code>:1:</code> base markers in Rust. Offers side-by-side Current/Base/Incoming cards, inline CodeLenses, AI hunk resolution, and one-click Save &amp; Stage.</p>
           </div>
           <div class="card">
-            <h3 style="margin-top:0;">Worktree Management</h3>
-            <p>Create, open in a new window, or remove parallel Git worktrees from the <strong>Branches &amp; Worktrees</strong> view or directly from open Pull Requests.</p>
+            <h3 style="margin-top:0;">Symbol History &amp; Dependency Graph</h3>
+            <p>Interactive HTML5 Canvas mapping module import edges weighted by Git commit churn hotspots, paired with workspace-wide <code>git log -S</code> symbol evolution tracking.</p>
           </div>
           <div class="card">
-            <h3 style="margin-top:0;">Reflog &amp; Stash Recovery</h3>
-            <p>Browse local <code>HEAD</code> movements in <strong>Reflog &amp; Stashes</strong> and recover orphaned commits to a new branch in one click, or Apply/Pop/Drop stashes.</p>
+            <h3 style="margin-top:0;">Worktrees &amp; Reflog Recovery</h3>
+            <p>Create, open in a new window, or remove parallel Git worktrees, and recover orphaned reflog commits to a new branch in one click.</p>
           </div>
         </div>
       </section>
@@ -734,15 +734,15 @@
 
       <!-- FEATURES: PRs & PATCHES -->
       <section id="features-prs">
-        <h2>8. Direct Pull Request Hub &amp; Patch Sharing</h2>
+        <h2>8. Interactive Pull Request Reviewer &amp; Patch Sharing</h2>
         <p>
-          <strong>Pull Requests</strong> (<code>deepgit.prView</code>) connects directly to GitHub (via <code>vscode.authentication.getSession('github', ['repo'])</code>) or GitLab (via PAT in <code>SecretStorage</code>) with no middleman cloud server. Open PRs in your browser or spin up a dedicated worktree for any PR branch with one click. Use <strong>Copy Patch</strong> on commits and <strong>Apply Patch from Clipboard</strong> (<code>git apply --3way</code>) for lightweight offline patch sharing.
+          <strong>Pull Requests</strong> (<code>deepgit.prView</code>) connects directly to GitHub (via <code>vscode.authentication</code>) or GitLab (via PAT in <code>SecretStorage</code>) with zero middleman servers. Clicking any PR opens the <strong>Interactive PR Reviewer</strong> inside VS Code with live CI Check Run / Pipeline status pills, side-by-side file diffs, threaded comments, <strong>AI Review PR</strong>, <strong>Open in Worktree</strong>, and direct <strong>Comment / Approve / Request Changes</strong> submission.
         </p>
       </section>
 
       <!-- COMMANDS TABLE -->
       <section id="commands">
-        <h2>9. Command Reference (21 Commands)</h2>
+        <h2>9. Command Reference (27 Commands)</h2>
         <div class="table-wrap">
           <table class="searchable-table">
             <thead>
@@ -754,8 +754,14 @@
               <tr><td><code>deepgit.viewLineHistory</code></td><td>DeepGit: View Line History</td><td>Editor Context, Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.viewFolderHistory</code></td><td>DeepGit: View Folder History</td><td>Explorer Context (Folders)</td></tr>
               <tr><td><code>deepgit.openInteractiveRebasePreview</code></td><td>DeepGit: Open Interactive Rebase Layout Preview</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.openMergeConflictEditor</code></td><td>DeepGit: Open 3-Way Merge Conflict Editor</td><td>SCM Title, CodeLens, Sidebar</td></tr>
+              <tr><td><code>deepgit.resolveInlineConflict</code></td><td>DeepGit: Resolve Inline Conflict Hunk</td><td>Conflict CodeLens</td></tr>
+              <tr><td><code>deepgit.openDependencyGraph</code></td><td>DeepGit: Open Dependency Graph</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.searchSymbolHistory</code></td><td>DeepGit: Search Workspace Symbol History</td><td>Editor Context, Command Palette</td></tr>
+              <tr><td><code>deepgit.openPrReviewer</code></td><td>DeepGit: Open Interactive PR Reviewer</td><td>PR Hub, Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.toggleInlineBlame</code></td><td>DeepGit: Toggle Inline Blame</td><td>Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.toggleGutterHeatmap</code></td><td>DeepGit: Toggle Gutter Heatmap</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.toggleGutterBlame</code></td><td>DeepGit: Toggle Gutter File Blame</td><td>Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.toggleCodeLens</code></td><td>DeepGit: Toggle Authorship CodeLens</td><td>Command Palette</td></tr>
               <tr><td><code>deepgit.configureAI</code></td><td>DeepGit: Configure AI &amp; Subscription</td><td>Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.aiGenerateCommitMessage</code></td><td>DeepGit: Generate Commit Message (AI)</td><td>SCM Title, Sidebar, Command Palette</td></tr>
@@ -777,7 +783,7 @@
 
       <!-- CONFIGURATION TABLE -->
       <section id="configuration">
-        <h2>10. Configuration Schema (14 Settings)</h2>
+        <h2>10. Configuration Schema (18 Settings)</h2>
         <div class="table-wrap">
           <table class="searchable-table">
             <thead>
@@ -786,6 +792,10 @@
             <tbody>
               <tr><td><code>deepgit.features.inlineBlame</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Active-line inline blame decoration.</td></tr>
               <tr><td><code>deepgit.features.gutterHeatmap</code></td><td><code>boolean</code> (<code>false</code>)</td><td>6-bucket age-based gutter heatmap.</td></tr>
+              <tr><td><code>deepgit.features.gutterBlame</code></td><td><code>boolean</code> (<code>false</code>)</td><td>Full-file author &amp; time gutter annotations.</td></tr>
+              <tr><td><code>deepgit.features.statusBarBlame</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Current-line author &amp; time in the status bar.</td></tr>
+              <tr><td><code>deepgit.blame.format</code></td><td><code>string</code> (<code>"${author}, ${ago} • ${message}"</code>)</td><td>Template for inline blame overlay.</td></tr>
+              <tr><td><code>deepgit.blame.maxSummaryLength</code></td><td><code>number</code> (<code>48</code>)</td><td>Maximum summary length shown inline.</td></tr>
               <tr><td><code>deepgit.features.codeLens</code></td><td><code>boolean</code> (<code>false</code>)</td><td>Authorship CodeLens above functions &amp; classes.</td></tr>
               <tr><td><code>deepgit.features.homeView</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show Overview view in Activity Bar.</td></tr>
               <tr><td><code>deepgit.features.prHub</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show direct GitHub/GitLab Pull Requests view.</td></tr>
@@ -805,7 +815,7 @@
 
       <!-- JSON-RPC PROTOCOL -->
       <section id="rpc-protocol">
-        <h2>11. Rust JSON-RPC Sidecar Protocol (39 Methods)</h2>
+        <h2>11. Rust JSON-RPC Sidecar Protocol (43 Methods)</h2>
         <p>
           Messages between the Extension Host and <code>deepgit-core</code> use LSP-style <code>Content-Length: &lt;bytes&gt;\r\n\r\n&lt;json&gt;</code> framing over <code>stdin</code>/<code>stdout</code>.
         </p>
@@ -842,6 +852,8 @@
               <tr><td><code>git/stashSave</code>, <code>git/stashApply</code>, <code>git/stashPop</code>, <code>git/stashDrop</code></td><td><code>repoPath, selector, message</code></td><td>Stash creation and sidebar/graph operations.</td></tr>
               <tr><td><code>git/fetch</code>, <code>git/cleanUntracked</code>, <code>git/discardAll</code></td><td><code>repoPath</code></td><td>Remote fetch/prune and working tree cleanup.</td></tr>
               <tr><td><code>git/exportPatch</code>, <code>git/applyPatch</code>, <code>git/getStagedDiff</code>, <code>git/createCommit</code></td><td><code>repoPath, hash / patchContent / message</code></td><td>Patch export/apply and AI commit workflow endpoints.</td></tr>
+              <tr><td><code>git/conflictScan</code>, <code>git/resolveConflict</code></td><td><code>repoPath, filePath, content, stage</code></td><td>3-way conflict hunk parser &amp; file staging resolver.</td></tr>
+              <tr><td><code>git/symbolHistory</code>, <code>git/dependencyGraph</code></td><td><code>repoPath, symbol / maxFiles</code></td><td>Workspace <code>git log -S</code> symbol tracker &amp; churn-weighted import graph.</td></tr>
             </tbody>
           </table>
         </div>
@@ -862,8 +874,8 @@ cargo test --manifest-path rust/Cargo.toml
 npm run package:vsix
 
 # Install into VS Code, Insiders, Cursor, or specific Profiles:
-code --install-extension deepgit-0.2.0.vsix --force
-code --profile "Work" --install-extension deepgit-0.2.0.vsix --force</pre>
+code --install-extension deepgit-0.5.0.vsix --force
+code --profile "Work" --install-extension deepgit-0.5.0.vsix --force</pre>
         </div>
 
         <div class="callout callout-warn">
@@ -941,7 +953,7 @@ code --profile "Work" --install-extension deepgit-0.2.0.vsix --force</pre>
               <tr><th>Component</th><th>Version</th><th>License</th><th>Role</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>deepgit</code> &amp; <code>deepgit-core</code></td><td><code>0.2.0</code></td><td>MIT</td><td>Extension host, Canvas webviews &amp; Rust sidecar</td></tr>
+              <tr><td><code>deepgit</code> &amp; <code>deepgit-core</code></td><td><code>0.5.0</code></td><td>MIT</td><td>Extension host, Canvas webviews &amp; Rust sidecar</td></tr>
               <tr><td><code>gix</code> (gitoxide)</td><td><code>0.91.0</code></td><td>MIT OR Apache-2.0</td><td>Pure-Rust Git discovery, blame &amp; object layer</td></tr>
               <tr><td><code>serde</code> &amp; <code>serde_json</code></td><td><code>1.0</code></td><td>MIT OR Apache-2.0</td><td>Typed JSON-RPC serialization</td></tr>
               <tr><td><code>esbuild</code></td><td><code>0.24.0</code></td><td>MIT</td><td>Extension &amp; browser bundle compiler (dev)</td></tr>

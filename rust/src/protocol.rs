@@ -195,6 +195,51 @@ pub struct CommitCreateParams {
     pub message: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictScanParams {
+    pub repo_path: String,
+    #[serde(default)]
+    pub file_path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictResolveParams {
+    pub repo_path: String,
+    pub file_path: String,
+    pub content: String,
+    #[serde(default)]
+    pub stage: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SymbolHistoryParams {
+    pub repo_path: String,
+    pub symbol: String,
+    #[serde(default)]
+    pub file_path: String,
+    #[serde(default = "default_symbol_limit")]
+    pub limit: usize,
+}
+
+fn default_symbol_limit() -> usize {
+    60
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DependencyGraphParams {
+    pub repo_path: String,
+    #[serde(default = "default_dep_max_files")]
+    pub max_files: usize,
+}
+
+fn default_dep_max_files() -> usize {
+    120
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphEdge {
@@ -396,6 +441,66 @@ pub struct RepoHealthResult {
     pub has_commit_graph: bool,
     pub branch_count: usize,
     pub recommendation: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictHunk {
+    pub index: usize,
+    pub start_line: usize,
+    pub end_line: usize,
+    pub ours_label: String,
+    pub theirs_label: String,
+    pub ours: String,
+    pub base: String,
+    pub theirs: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictScanResult {
+    pub conflicted_files: Vec<RebaseConflictFile>,
+    pub active_file: String,
+    pub raw_content: String,
+    pub base_file_content: String,
+    pub hunks: Vec<ConflictHunk>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SymbolHistoryHit {
+    pub hash: String,
+    pub short_hash: String,
+    pub author: String,
+    pub relative_time: String,
+    pub subject: String,
+    pub files: Vec<ChangedFile>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DependencyNode {
+    pub id: String,
+    pub label: String,
+    pub group: String,
+    pub churn_count: usize,
+    pub in_degree: usize,
+    pub out_degree: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DependencyEdge {
+    pub from: String,
+    pub to: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DependencyGraphResult {
+    pub nodes: Vec<DependencyNode>,
+    pub edges: Vec<DependencyEdge>,
+    pub total_files: usize,
 }
 
 #[derive(Debug, Serialize)]

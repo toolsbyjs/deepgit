@@ -7,8 +7,9 @@ use serde_json::{json, Value};
 use git_engine::{GitEngine, GixHybridEngine};
 use protocol::{
     BlameFileParams, BlameLineParams, CommitCreateParams, CommitParams, CompareRefsParams,
-    FileHistoryParams, FileShowParams, GraphParams, LineHistoryParams, PatchParams, RefOpParams,
-    RepoParams, RpcRequest, RpcResponse, StashOpParams, WorktreeOpParams,
+    ConflictResolveParams, ConflictScanParams, DependencyGraphParams, FileHistoryParams,
+    FileShowParams, GraphParams, LineHistoryParams, PatchParams, RefOpParams, RepoParams,
+    RpcRequest, RpcResponse, StashOpParams, SymbolHistoryParams, WorktreeOpParams,
 };
 
 fn main() {
@@ -138,6 +139,18 @@ fn handle_request(engine: &dyn GitEngine, req: RpcRequest) -> RpcResponse {
         }),
         "git/createCommit" => dispatch(req.id, req.params, |p: CommitCreateParams| {
             engine.create_commit(&p.repo_path, &p.message)
+        }),
+        "git/conflictScan" => dispatch(req.id, req.params, |p: ConflictScanParams| {
+            engine.scan_conflicts(&p.repo_path, &p.file_path)
+        }),
+        "git/resolveConflict" => dispatch(req.id, req.params, |p: ConflictResolveParams| {
+            engine.resolve_conflict(&p.repo_path, &p.file_path, &p.content, p.stage)
+        }),
+        "git/symbolHistory" => dispatch(req.id, req.params, |p: SymbolHistoryParams| {
+            engine.get_symbol_history(&p.repo_path, &p.symbol, &p.file_path, p.limit)
+        }),
+        "git/dependencyGraph" => dispatch(req.id, req.params, |p: DependencyGraphParams| {
+            engine.get_dependency_graph(&p.repo_path, p.max_files)
         }),
         other => RpcResponse::err(req.id, -32601, format!("Method not found: {other}")),
     }

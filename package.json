@@ -2,7 +2,7 @@
   "name": "deepgit",
   "displayName": "DeepGit",
   "description": "Free, open-source, Rust-powered Git visualization, archaeology, Canvas Commit Graph, Interactive Rebase, Subscription + BYOK AI, and direct PR workflows for VS Code.",
-  "version": "0.2.0",
+  "version": "0.5.0",
   "publisher": "deepgit",
   "license": "MIT",
   "icon": "resources/icon.png",
@@ -113,12 +113,25 @@
         "icon": "$(list-ordered)"
       },
       {
+        "command": "deepgit.openMergeConflictEditor",
+        "title": "DeepGit: Open 3-Way Merge Conflict Editor",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "deepgit.resolveInlineConflict",
+        "title": "DeepGit: Resolve Inline Conflict Hunk"
+      },
+      {
         "command": "deepgit.toggleInlineBlame",
         "title": "DeepGit: Toggle Inline Blame"
       },
       {
         "command": "deepgit.toggleGutterHeatmap",
         "title": "DeepGit: Toggle Gutter Heatmap"
+      },
+      {
+        "command": "deepgit.toggleGutterBlame",
+        "title": "DeepGit: Toggle Gutter File Blame"
       },
       {
         "command": "deepgit.toggleCodeLens",
@@ -172,6 +185,21 @@
         "title": "DeepGit: Open PR in Worktree"
       },
       {
+        "command": "deepgit.openPrReviewer",
+        "title": "DeepGit: Open Interactive PR Reviewer",
+        "icon": "$(git-pull-request)"
+      },
+      {
+        "command": "deepgit.openDependencyGraph",
+        "title": "DeepGit: Open Dependency Graph",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "deepgit.searchSymbolHistory",
+        "title": "DeepGit: Search Workspace Symbol History",
+        "icon": "$(search)"
+      },
+      {
         "command": "deepgit.openCommitFileDiff",
         "title": "DeepGit: Open Commit File Diff"
       },
@@ -222,6 +250,10 @@
       ],
       "scm/title": [
         {
+          "command": "deepgit.openMergeConflictEditor",
+          "group": "navigation"
+        },
+        {
           "command": "deepgit.aiGenerateCommitMessage",
           "group": "navigation"
         },
@@ -238,6 +270,10 @@
         {
           "command": "deepgit.viewLineHistory",
           "group": "9_deepgit@2"
+        },
+        {
+          "command": "deepgit.searchSymbolHistory",
+          "group": "9_deepgit@3"
         }
       ],
       "explorer/context": [
@@ -265,6 +301,26 @@
           "type": "boolean",
           "default": false,
           "description": "Enable age-based gutter heatmap decorations."
+        },
+        "deepgit.features.gutterBlame": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable full-file author and time annotations in the left editor gutter."
+        },
+        "deepgit.features.statusBarBlame": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show current-line author and commit timestamp in the VS Code status bar."
+        },
+        "deepgit.blame.format": {
+          "type": "string",
+          "default": "${author}, ${ago} • ${message}",
+          "description": "Template for inline blame overlay (${author}, ${ago}, ${message}, ${sha})."
+        },
+        "deepgit.blame.maxSummaryLength": {
+          "type": "number",
+          "default": 48,
+          "description": "Maximum character length of commit summary shown in the inline blame overlay."
         },
         "deepgit.features.codeLens": {
           "type": "boolean",

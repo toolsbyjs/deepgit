@@ -75,11 +75,15 @@ export class BlameCacheService implements vscode.Disposable {
 
 export class BlameDecorationController implements vscode.Disposable {
   private readonly inlineDecoration: vscode.TextEditorDecorationType;
+  private readonly gutterBlameDecoration: vscode.TextEditorDecorationType;
   private readonly heatmapDecorations: vscode.TextEditorDecorationType[];
+  private readonly statusBarItem: vscode.StatusBarItem;
   private readonly disposables: vscode.Disposable[] = [];
   private debounceTimer: NodeJS.Timeout | undefined;
   private inlineEnabled = true;
   private heatmapEnabled = false;
+  private gutterBlameEnabled = false;
+  private statusBarEnabled = true;
 
   constructor(
     private readonly blameCache: BlameCacheService,
@@ -87,8 +91,22 @@ export class BlameDecorationController implements vscode.Disposable {
   ) {
     this.inlineDecoration = vscode.window.createTextEditorDecorationType({
       after: {
-        margin: '0 0 0 2.5em',
-        color: new vscode.ThemeColor('editorCodeLens.foreground')
+        margin: '0 0 0 3em',
+        color: new vscode.ThemeColor('editorCodeLens.foreground'),
+        fontStyle: 'normal',
+        fontWeight: 'normal',
+        textDecoration: 'none; opacity: 0.45'
+      },
+      rangeBehavior: vscode.DecorationRangeBehavior.ClosedOpen
+    });
+
+    this.gutterBlameDecoration = vscode.window.createTextEditorDecorationType({
+      before: {
+        margin: '0 1.2em 0 0',
+        color: new vscode.ThemeColor('editorCodeLens.foreground'),
+        fontStyle: 'normal',
+        fontWeight: 'normal',
+        textDecoration: 'none; opacity: 0.65'
       }
     });
 
@@ -101,14 +119,23 @@ export class BlameDecorationController implements vscode.Disposable {
       })
     );
 
+    this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+    this.statusBarItem.name = 'DeepGit Current Line Blame';
+
     this.syncFlags();
 
     this.disposables.push(
       this.inlineDecoration,
+      this.gutterBlameDecoration,
+      this.statusBarItem,
       ...this.heatmapDecorations,
       vscode.window.onDidChangeTextEditorSelection((e) => this.scheduleUpdate(e.textEditor)),
       vscode.window.onDidChangeActiveTextEditor((ed) => {
-        if (ed) this.scheduleUpdate(ed);
+        if (ed) {
+          this.scheduleUpdate(ed);
+        } else {
+          this.statusBarItem.hide();
+        }
       }),
       this.blameCache.onDidUpdate(() => {
         if (vscode.window.activeTextEditor) {
@@ -116,7 +143,7 @@ export class BlameDecorationController implements vscode.Disposable {
         }
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('deepgit.features')) {
+        if (e.affectsConfiguration('deepgit.features') || e.affectsConfiguration('deepgit.blame')) {
           this.syncFlags();
           if (vscode.window.activeTextEditor) {
             this.scheduleUpdate(vscode.window.activeTextEditor);
@@ -131,27 +158,34 @@ export class BlameDecorationController implements vscode.Disposable {
   }
 
   private syncFlags(): void {
-    const cfg = vscode.workspace.getConfiguration('deepgit.features');
-    this.inlineEnabled = cfg.get<boolean>('inlineBlame', true);
-    this.heatmapEnabled = cfg.get<boolean>('gutterHeatmap', false);
+    const feat = vscode.workspace.getConfiguration('deepgit.features');
+    this.inlineEnabled = feat.get<boolean>('inlineBlame', true);
+    this.heatmapEnabled = feat.get<boolean>('gutterHeatmap', false);
+    this.gutterBlameEnabled = feat.get<boolean>('gutterBlame', false);
+    this.statusBarEnabled = feat.get<boolean>('statusBarBlame', true);
   }
 
   private scheduleUpdate(editor: vscode.TextEditor): void {
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(() => {
       void this.updateEditor(editor);
-    }, 80);
+    }, 60);
   }
 
   private clearDecorations(editor: vscode.TextEditor): void {
     editor.setDecorations(this.inlineDecoration, []);
+    editor.setDecorations(this.gutterBlameDecoration, []);
     for (const dec of this.heatmapDecorations) {
       editor.setDecorations(dec, []);
     }
+    this.statusBarItem.hide();
   }
 
   private async updateEditor(editor: vscode.TextEditor): Promise<void> {
-    if (editor.document.uri.scheme !== 'file' || (!this.inlineEnabled && !this.heatmapEnabled)) {
+    if (
+      editor.document.uri.scheme !== 'file' ||
+      (!this.inlineEnabled && !this.heatmapEnabled && !this.gutterBlameEnabled && !this.statusBarEnabled)
+    ) {
       this.clearDecorations(editor);
       return;
     }
@@ -166,27 +200,81 @@ export class BlameDecorationController implements vscode.Disposable {
       const blameFile = await this.blameCache.getFileBlame(repoPath, editor.document.uri.fsPath);
       if (vscode.window.activeTextEditor !== editor) return;
 
-      // 1. Active-line inline blame
-      if (this.inlineEnabled) {
-        const lineZero = editor.selection.active.line;
-        const lineInfo = blameFile.lines.find((l) => l.line === lineZero + 1);
-        if (lineInfo) {
-          const lineLen = editor.document.lineAt(lineZero).text.length;
-          const range = new vscode.Range(lineZero, lineLen, lineZero, lineLen);
-          const label = lineInfo.isUncommitted
-            ? 'You · Uncommitted changes'
-            : `${lineInfo.author}, ${lineInfo.relativeTime} · ${lineInfo.summary} (${lineInfo.hash})`;
-          editor.setDecorations(this.inlineDecoration, [
-            { range, renderOptions: { after: { contentText: label } } }
-          ]);
-        } else {
-          editor.setDecorations(this.inlineDecoration, []);
-        }
+      const blameCfg = vscode.workspace.getConfiguration('deepgit.blame');
+      const template = blameCfg.get<string>('format', '${author}, ${ago} • ${message}');
+      const maxSummary = Math.max(20, blameCfg.get<number>('maxSummaryLength', 48));
+
+      const lineZero = editor.selection.active.line;
+      const lineInfo = blameFile.lines.find((l) => l.line === lineZero + 1);
+
+      // 1. Active-line inline blame overlay (subtle dimmed + truncated + hoverable)
+      if (this.inlineEnabled && lineInfo) {
+        const lineLen = editor.document.lineAt(lineZero).text.length;
+        const range = new vscode.Range(lineZero, lineLen, lineZero, lineLen);
+        const label = formatBlameOverlay(lineInfo, template, maxSummary);
+        const hoverMd = await buildBlameHoverMarkdown(
+          lineInfo,
+          repoPath,
+          editor.document.uri.fsPath,
+          blameFile.engineUsed
+        );
+
+        editor.setDecorations(this.inlineDecoration, [
+          {
+            range,
+            hoverMessage: hoverMd,
+            renderOptions: {
+              after: { contentText: label }
+            }
+          }
+        ]);
       } else {
         editor.setDecorations(this.inlineDecoration, []);
       }
 
-      // 2. Age-based gutter heatmap across the file
+      // 2. Status Bar current-line blame
+      if (this.statusBarEnabled && lineInfo) {
+        if (lineInfo.isUncommitted) {
+          this.statusBarItem.text = '$(git-commit) You, Uncommitted';
+          this.statusBarItem.tooltip = 'Uncommitted working-tree changes';
+          this.statusBarItem.command = 'deepgit.openCommitGraph';
+        } else {
+          this.statusBarItem.text = `$(git-commit) ${lineInfo.author}, ${lineInfo.relativeTime}`;
+          this.statusBarItem.tooltip = `${lineInfo.summary} (${lineInfo.hash}) — Click to open in DeepGit Commit Graph`;
+          this.statusBarItem.command = {
+            command: 'deepgit.openCommitGraph',
+            title: 'Open Commit in Graph',
+            arguments: [{ hash: lineInfo.hash }]
+          };
+        }
+        this.statusBarItem.show();
+      } else {
+        this.statusBarItem.hide();
+      }
+
+      // 3. Full-file gutter blame annotations (optional toggle)
+      if (this.gutterBlameEnabled && blameFile.lines.length > 0) {
+        const gutterDecs: vscode.DecorationOptions[] = [];
+        for (const entry of blameFile.lines) {
+          const z = entry.line - 1;
+          if (z < 0 || z >= editor.document.lineCount) continue;
+          const authorPad = (entry.isUncommitted ? 'You' : entry.author).slice(0, 12).padEnd(12, ' ');
+          const timePad = (entry.isUncommitted ? 'now' : entry.relativeTime).slice(0, 8).padEnd(8, ' ');
+          gutterDecs.push({
+            range: new vscode.Range(z, 0, z, 0),
+            renderOptions: {
+              before: {
+                contentText: `${authorPad} ${timePad}`
+              }
+            }
+          });
+        }
+        editor.setDecorations(this.gutterBlameDecoration, gutterDecs);
+      } else {
+        editor.setDecorations(this.gutterBlameDecoration, []);
+      }
+
+      // 4. Age-based gutter heatmap across the file
       if (this.heatmapEnabled && blameFile.lines.length > 0) {
         const buckets: vscode.Range[][] = HEATMAP_PALETTE.map(() => []);
         const span = Math.max(1, blameFile.maxTimestamp - blameFile.minTimestamp);
@@ -198,7 +286,7 @@ export class BlameDecorationController implements vscode.Disposable {
           if (entry.isUncommitted) {
             bucketIdx = 0;
           } else if (entry.timestamp > 0) {
-            const norm = (entry.timestamp - blameFile.minTimestamp) / span; // 1 = newest, 0 = oldest
+            const norm = (entry.timestamp - blameFile.minTimestamp) / span;
             bucketIdx = Math.min(
               HEATMAP_PALETTE.length - 1,
               Math.max(0, Math.floor((1 - norm) * (HEATMAP_PALETTE.length - 0.01)))
@@ -226,6 +314,51 @@ export class BlameDecorationController implements vscode.Disposable {
   }
 }
 
+function formatBlameOverlay(info: BlameLineInfo, template: string, maxSummaryLen: number): string {
+  if (info.isUncommitted) {
+    return 'You, Uncommitted changes';
+  }
+  const msg =
+    info.summary.length > maxSummaryLen
+      ? `${info.summary.slice(0, maxSummaryLen - 1)}…`
+      : info.summary;
+
+  return template
+    .replace(/\$\{author\}/g, info.author)
+    .replace(/\$\{ago\}/g, info.relativeTime)
+    .replace(/\$\{message\}/g, msg)
+    .replace(/\$\{sha\}/g, info.hash);
+}
+
+async function buildBlameHoverMarkdown(
+  info: BlameLineInfo,
+  repoPath: string,
+  fsPath: string,
+  engineUsed: string
+): Promise<vscode.MarkdownString> {
+  const md = new vscode.MarkdownString(undefined, true);
+  md.isTrusted = true;
+
+  if (info.isUncommitted) {
+    md.appendMarkdown(`**DeepGit** · Uncommitted working-tree changes`);
+    return md;
+  }
+
+  const remote = await detectRemoteHost(repoPath);
+  const linkedSummary = formatAutolinksMarkdown(info.summary, remote);
+  const relPath = path.relative(repoPath, fsPath).replace(/\\/g, '/');
+  const diffArgs = encodeURIComponent(JSON.stringify([{ hash: info.hash, filePath: relPath }]));
+  const graphArgs = encodeURIComponent(JSON.stringify([{ hash: info.hash }]));
+
+  md.appendMarkdown(
+    `**${info.author}** · ${info.relativeTime} · \`${info.hash}\` *(engine: ${engineUsed})*\n\n` +
+      `${linkedSummary}\n\n` +
+      `[Open in Commit Graph](command:deepgit.openCommitGraph?${graphArgs}) · ` +
+      `[Inspect Commit Diff](command:deepgit.openCommitFileDiff?${diffArgs})`
+  );
+  return md;
+}
+
 export class DeepGitHoverProvider implements vscode.HoverProvider {
   constructor(
     private readonly blameCache: BlameCacheService,
@@ -245,26 +378,12 @@ export class DeepGitHoverProvider implements vscode.HoverProvider {
       const info = blameFile.lines.find((l) => l.line === position.line + 1);
       if (!info) return undefined;
 
-      const remote = await detectRemoteHost(repoPath);
-      const linkedSummary = formatAutolinksMarkdown(info.summary, remote);
-
-      const md = new vscode.MarkdownString(undefined, true);
-      md.isTrusted = true;
-      if (info.isUncommitted) {
-        md.appendMarkdown(`**DeepGit** · Uncommitted working-tree changes`);
-      } else {
-        const diffArgs = encodeURIComponent(
-          JSON.stringify([{ hash: info.hash, filePath: path.relative(repoPath, document.uri.fsPath).replace(/\\/g, '/') }])
-        );
-        const graphArgs = encodeURIComponent(JSON.stringify([{ hash: info.hash }]));
-        md.appendMarkdown(
-          `**${info.author}** · ${info.relativeTime} · \`${info.hash}\` *(engine: ${blameFile.engineUsed})*\n\n` +
-            `${linkedSummary}\n\n` +
-            `[Open in Commit Graph](command:deepgit.openCommitGraph?${graphArgs}) · ` +
-            `[Inspect Commit Diff](command:deepgit.openCommitFileDiff?${diffArgs})`
-        );
-      }
-
+      const md = await buildBlameHoverMarkdown(
+        info,
+        repoPath,
+        document.uri.fsPath,
+        blameFile.engineUsed
+      );
       return new vscode.Hover(md);
     } catch {
       return undefined;

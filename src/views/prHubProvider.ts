@@ -57,14 +57,14 @@ export class PrHubProvider implements vscode.TreeDataProvider<DeepGitTreeItem> {
       return items.map((pr: PullRequestItem) =>
         new DeepGitTreeItem(`#${pr.number} ${pr.title}`, vscode.TreeItemCollapsibleState.None, {
           description: `${pr.author} · ${pr.branch}${pr.draft ? ' [Draft]' : ''}`,
-          tooltip: `${pr.url}\nUpdated: ${pr.updatedAt}`,
+          tooltip: `${pr.url}\nUpdated: ${pr.updatedAt}\nClick to open Interactive PR Reviewer`,
           icon: pr.draft ? 'git-pull-request-draft' : 'git-pull-request',
           contextValue: 'pullRequest',
           payload: pr,
           command: {
-            command: 'vscode.open',
-            title: 'Open PR in Browser',
-            arguments: [vscode.Uri.parse(pr.url)]
+            command: 'deepgit.openPrReviewer',
+            title: 'Open Interactive PR Reviewer',
+            arguments: [pr.number]
           }
         })
       );

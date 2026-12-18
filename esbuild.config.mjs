@@ -20,7 +20,10 @@ const webviewsConfig = {
   entryPoints: {
     'commit-graph': 'src/webviews/commit-graph/index.ts',
     'interactive-rebase': 'src/webviews/interactive-rebase/index.ts',
-    'file-history': 'src/webviews/file-history/index.ts'
+    'file-history': 'src/webviews/file-history/index.ts',
+    'merge-conflict': 'src/webviews/merge-conflict/index.ts',
+    'pr-reviewer': 'src/webviews/pr-reviewer/index.ts',
+    'symbol-graph': 'src/webviews/symbol-graph/index.ts'
   },
   bundle: true,
   platform: 'browser',

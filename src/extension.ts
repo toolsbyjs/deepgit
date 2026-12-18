@@ -19,8 +19,12 @@ import {
 } from './views/blameDecorations';
 import { DeepGitCodeLensProvider } from './views/codeLensProvider';
 import { CommitGraphPanel } from './views/commitGraphPanel';
+import { ConflictCodeLensProvider, ParsedInlineConflict } from './views/conflictCodeLens';
 import { InteractiveRebaseEditorProvider } from './views/interactiveRebaseEditor';
+import { MergeConflictPanel } from './views/mergeConflictPanel';
 import { PrHubProvider } from './views/prHubProvider';
+import { PrReviewPanel } from './views/prReviewPanel';
+import { SymbolGraphPanel } from './views/symbolGraphPanel';
 import {
   BranchesWorktreesProvider,
   DeepGitTreeItem,
@@ -73,6 +77,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   const prProvider = new PrHubProvider(prService, () => getActiveRepoPath());
   const codeLensProvider = new DeepGitCodeLensProvider(blameCache, () => getActiveRepoPath());
+  const conflictLensProvider = new ConflictCodeLensProvider();
 
   const refreshAll = () => {
     blameCache.invalidate();
@@ -98,6 +103,7 @@ export function activate(context: vscode.ExtensionContext): void {
       new DeepGitHoverProvider(blameCache, () => getActiveRepoPath())
     ),
     vscode.languages.registerCodeLensProvider({ scheme: 'file' }, codeLensProvider),
+    vscode.languages.registerCodeLensProvider({ scheme: 'file' }, conflictLensProvider),
     vscode.window.registerTreeDataProvider('deepgit.homeView', homeProvider),
     vscode.window.registerTreeDataProvider('deepgit.branchesView', branchesProvider),
     vscode.window.registerTreeDataProvider('deepgit.prView', prProvider),
@@ -121,11 +127,9 @@ export function activate(context: vscode.ExtensionContext): void {
     );
   }
 
-  registry.register({
-    id: 'blameDecorations',
-    settingKey: 'inlineBlame',
-    activate: () => new BlameDecorationController(blameCache, () => getActiveRepoPath())
-  });
+  context.subscriptions.push(
+    new BlameDecorationController(blameCache, () => getActiveRepoPath())
+  );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('deepgit.openCommitGraph', (arg?: { hash?: string }) => {
@@ -193,17 +197,68 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('deepgit.openInteractiveRebasePreview', () => {
       InteractiveRebaseEditorProvider.openLayoutPreview(context.extensionUri);
     }),
+    vscode.commands.registerCommand('deepgit.openMergeConflictEditor', (uri?: vscode.Uri) => {
+      const repo = getActiveRepoPath();
+      const targetFs = uri?.fsPath ?? vscode.window.activeTextEditor?.document.uri.fsPath;
+      const rel = repo && targetFs ? path.relative(repo, targetFs).replace(/\\/g, '/') : '';
+      MergeConflictPanel.show(
+        context.extensionUri,
+        client,
+        aiService,
+        repo,
+        refreshAll,
+        rel
+      );
+    }),
+    vscode.commands.registerCommand(
+      'deepgit.resolveInlineConflict',
+      async (
+        uri: vscode.Uri,
+        conflict: ParsedInlineConflict,
+        choice: 'current' | 'incoming' | 'both' | 'ai'
+      ) => {
+        let replacement = conflict.ours;
+        if (choice === 'incoming') {
+          replacement = conflict.theirs;
+        } else if (choice === 'both') {
+          replacement = [conflict.ours, conflict.theirs].filter(Boolean).join('\n');
+        } else if (choice === 'ai') {
+          try {
+            const raw = await aiService.complete(
+              'Resolve this Git conflict cleanly. Return ONLY the final resolved code with no markdown fences.',
+              `[CURRENT]:\n${conflict.ours}\n\n[BASE]:\n${conflict.base}\n\n[INCOMING]:\n${conflict.theirs}`
+            );
+            replacement = raw.replace(/^```[a-zA-Z]*\r?\n|\r?\n```$/g, '');
+          } catch (err) {
+            vscode.window.showErrorMessage(`AI Resolve failed: ${String(err)}`);
+            return;
+          }
+        }
+
+        const doc = await vscode.workspace.openTextDocument(uri);
+        const edit = new vscode.WorkspaceEdit();
+        const range = new vscode.Range(
+          conflict.startLine,
+          0,
+          conflict.endLine,
+          doc.lineAt(conflict.endLine).text.length
+        );
+        edit.replace(uri, range, replacement);
+        await vscode.workspace.applyEdit(edit);
+        conflictLensProvider.refresh();
+      }
+    ),
     vscode.commands.registerCommand('deepgit.toggleInlineBlame', async () => {
       const cfg = vscode.workspace.getConfiguration('deepgit.features');
       await cfg.update('inlineBlame', !cfg.get<boolean>('inlineBlame', true), true);
     }),
     vscode.commands.registerCommand('deepgit.toggleGutterHeatmap', async () => {
       const cfg = vscode.workspace.getConfiguration('deepgit.features');
-      const next = !cfg.get<boolean>('gutterHeatmap', false);
-      await cfg.update('gutterHeatmap', next, true);
-      if (next && !cfg.get<boolean>('inlineBlame', true)) {
-        await cfg.update('inlineBlame', true, true);
-      }
+      await cfg.update('gutterHeatmap', !cfg.get<boolean>('gutterHeatmap', false), true);
+    }),
+    vscode.commands.registerCommand('deepgit.toggleGutterBlame', async () => {
+      const cfg = vscode.workspace.getConfiguration('deepgit.features');
+      await cfg.update('gutterBlame', !cfg.get<boolean>('gutterBlame', false), true);
     }),
     vscode.commands.registerCommand('deepgit.toggleCodeLens', async () => {
       const cfg = vscode.workspace.getConfiguration('deepgit.features');
@@ -356,6 +411,33 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (err) {
         vscode.window.showErrorMessage(`Apply patch failed: ${String(err)}`);
       }
+    }),
+    vscode.commands.registerCommand('deepgit.openPrReviewer', (arg?: number | DeepGitTreeItem) => {
+      const prNum =
+        typeof arg === 'number'
+          ? arg
+          : (arg?.payload as PullRequestItem | undefined)?.number;
+      PrReviewPanel.show(context.extensionUri, prService, aiService, getActiveRepoPath(), prNum);
+    }),
+    vscode.commands.registerCommand('deepgit.openDependencyGraph', () => {
+      SymbolGraphPanel.show(context.extensionUri, client, getActiveRepoPath());
+    }),
+    vscode.commands.registerCommand('deepgit.searchSymbolHistory', async () => {
+      const editor = vscode.window.activeTextEditor;
+      let symbol = '';
+      if (editor) {
+        const wordRange = editor.document.getWordRangeAtPosition(editor.selection.active);
+        if (wordRange) symbol = editor.document.getText(wordRange);
+      }
+      if (!symbol) {
+        symbol =
+          (await vscode.window.showInputBox({
+            title: 'DeepGit: Search Workspace Symbol History (git log -S)',
+            placeHolder: 'Function, class, or identifier name...'
+          })) ?? '';
+      }
+      if (!symbol.trim()) return;
+      SymbolGraphPanel.show(context.extensionUri, client, getActiveRepoPath(), symbol.trim());
     }),
     vscode.commands.registerCommand('deepgit.connectGitHubAuth', async () => {
       await vscode.authentication.getSession('github', ['repo'], { createIfNone: true });
