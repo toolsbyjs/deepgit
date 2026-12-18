@@ -4,6 +4,8 @@
 
 *Zero private-repo paywalls · Zero accounts · Zero telemetry · MIT Licensed*
 
+**Documentation Website:** [https://toolsbyjs.github.io/deepgit/](https://toolsbyjs.github.io/deepgit/) · **Repository:** [https://github.com/toolsbyjs/deepgit](https://github.com/toolsbyjs/deepgit)
+
 ---
 
 ## Why DeepGit?
@@ -92,7 +94,7 @@ code --install-extension deepgit-0.2.0.vsix --force
 
 ## Documentation & Guides
 
-All developer documentation lives in `docs/`:
+All developer documentation lives online at [https://toolsbyjs.github.io/deepgit/](https://toolsbyjs.github.io/deepgit/) and in `docs/`:
 - `docs/index.html` — Self-contained single-page documentation website (interactive SVG architecture diagrams, all 21 commands, 14 settings, and 39 Rust JSON-RPC methods) ready for GitHub Pages.
 - `docs/BUILD_AND_DEPLOY.md` — Local builds, binary staging, VSIX installation across VS Code/Insiders/Cursor/Remote SSH, and troubleshooting.
 - `docs/PUBLISHING_GUIDE.md` — Public VS Code Marketplace & Open VSX publishing with multi-OS GitHub Actions CI.

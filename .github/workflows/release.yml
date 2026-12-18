@@ -1,0 +1,90 @@
+name: Release DeepGit VSIX
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-vsix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32-x64
+            rust_target: x86_64-pc-windows-msvc
+          - os: ubuntu-latest
+            target: linux-x64
+            rust_target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: darwin-arm64
+            rust_target: aarch64-apple-darwin
+          - os: macos-13
+            target: darwin-x64
+            rust_target: x86_64-apple-darwin
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: cargo test --manifest-path rust/Cargo.toml
+      - run: cargo build --release --manifest-path rust/Cargo.toml --target ${{ matrix.rust_target }}
+
+      - name: Stage platform Rust binary
+        shell: bash
+        run: |
+          mkdir -p bin
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp "rust/target/${{ matrix.rust_target }}/release/deepgit-core.exe" bin/deepgit-core.exe
+          else
+            cp "rust/target/${{ matrix.rust_target }}/release/deepgit-core" bin/deepgit-core
+            chmod +x bin/deepgit-core
+          fi
+
+      - name: Package platform VSIX
+        run: npx @vscode/vsce package --target ${{ matrix.target }} --out deepgit-${{ matrix.target }}.vsix --no-dependencies
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deepgit-${{ matrix.target }}
+          path: deepgit-${{ matrix.target }}.vsix
+
+      - name: Publish to VS Code Marketplace (if VSCE_PAT secret is set)
+        if: startsWith(github.ref, 'refs/tags/v') && env.VSCE_PAT != ''
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx @vscode/vsce publish --packagePath deepgit-${{ matrix.target }}.vsix
+
+      - name: Publish to Open VSX (if OVSX_TOKEN secret is set)
+        if: startsWith(github.ref, 'refs/tags/v') && env.OVSX_TOKEN != ''
+        env:
+          OVSX_TOKEN: ${{ secrets.OVSX_TOKEN }}
+        run: npx ovsx publish deepgit-${{ matrix.target }}.vsix
+
+  github-release:
+    needs: build-vsix
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.vsix
+          generate_release_notes: true
