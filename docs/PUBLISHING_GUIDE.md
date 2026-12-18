@@ -99,7 +99,7 @@ jobs:
           - os: macos-latest
             target: darwin-arm64
             rust_target: aarch64-apple-darwin
-          - os: macos-13
+          - os: macos-15-intel
             target: darwin-x64
             rust_target: x86_64-apple-darwin
 

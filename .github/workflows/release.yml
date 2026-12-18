@@ -1,9 +1,16 @@
-name: Release DeepGit VSIX
+name: Build & Release DeepGit VSIX
 
 on:
   push:
+    branches:
+      - 'main'
     tags:
       - 'v*'
+      - '[0-9].*'
+  release:
+    types:
+      - published
+      - created
   workflow_dispatch:
 
 permissions:
@@ -24,7 +31,7 @@ jobs:
           - os: macos-latest
             target: darwin-arm64
             rust_target: aarch64-apple-darwin
-          - os: macos-13
+          - os: macos-15-intel
             target: darwin-x64
             rust_target: x86_64-apple-darwin
 
@@ -40,22 +47,11 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run build
       - run: cargo test --manifest-path rust/Cargo.toml
-      - run: cargo build --release --manifest-path rust/Cargo.toml --target ${{ matrix.rust_target }}
 
-      - name: Stage platform Rust binary
-        shell: bash
-        run: |
-          mkdir -p bin
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            cp "rust/target/${{ matrix.rust_target }}/release/deepgit-core.exe" bin/deepgit-core.exe
-          else
-            cp "rust/target/${{ matrix.rust_target }}/release/deepgit-core" bin/deepgit-core
-            chmod +x bin/deepgit-core
-          fi
-
-      - name: Package platform VSIX
+      - name: Package platform VSIX (runs vscode:prepublish with target triple)
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.rust_target }}
         run: npx @vscode/vsce package --target ${{ matrix.target }} --out deepgit-${{ matrix.target }}.vsix --no-dependencies
 
       - uses: actions/upload-artifact@v4
@@ -64,27 +60,29 @@ jobs:
           path: deepgit-${{ matrix.target }}.vsix
 
       - name: Publish to VS Code Marketplace (if VSCE_PAT secret is set)
-        if: startsWith(github.ref, 'refs/tags/v') && env.VSCE_PAT != ''
+        if: (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')) && env.VSCE_PAT != ''
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: npx @vscode/vsce publish --packagePath deepgit-${{ matrix.target }}.vsix
 
       - name: Publish to Open VSX (if OVSX_TOKEN secret is set)
-        if: startsWith(github.ref, 'refs/tags/v') && env.OVSX_TOKEN != ''
+        if: (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')) && env.OVSX_TOKEN != ''
         env:
           OVSX_TOKEN: ${{ secrets.OVSX_TOKEN }}
         run: npx ovsx publish deepgit-${{ matrix.target }}.vsix
 
   github-release:
     needs: build-vsix
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !cancelled() && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - name: Attach VSIX artifacts to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name || github.ref_name }}
           files: artifacts/*.vsix
           generate_release_notes: true
