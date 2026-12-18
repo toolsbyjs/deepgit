@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeepGit v0.2.0 — Open-Source Rust-Powered Git Extension for VS Code</title>
+  <meta name="description" content="Complete developer documentation, architecture infographics, JSON-RPC spec, AI subscription & BYOK guide, contribution guide, and MIT licensing for DeepGit." />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #111827;
+      --elevated: #172033;
+      --border: #26324a;
+      --fg: #e5ecf6;
+      --muted: #93a4be;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --accent-3: #c084fc;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+      --code-bg: #070a10;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --elevated: #f1f5f9;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #059669;
+      --accent-3: #7c3aed;
+      --warn: #d97706;
+      --danger: #e11d48;
+      --code-bg: #0f172a;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: var(--mono); }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 24px;
+      background: rgba(11, 15, 23, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    [data-theme="light"] .topbar { background: rgba(248, 250, 252, 0.9); }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.3px;
+      color: var(--fg);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--muted);
+    }
+    .badge-cyan { border-color: rgba(56,189,248,0.4); color: var(--accent); background: rgba(56,189,248,0.1); }
+    .badge-green { border-color: rgba(52,211,153,0.4); color: var(--accent-2); background: rgba(52,211,153,0.1); }
+    .badge-purple { border-color: rgba(192,132,252,0.4); color: var(--accent-3); background: rgba(192,132,252,0.1); }
+
+    .topbar-spacer { flex: 1; }
+    .search-box {
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      width: 240px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); text-decoration: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    /* Layout */
+    .shell {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 57px;
+      height: calc(100vh - 57px);
+      overflow-y: auto;
+      padding: 24px 16px;
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .nav-group { margin-bottom: 18px; }
+    .nav-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      margin: 0 8px 8px;
+    }
+    .nav-link {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .nav-link:hover, .nav-link.active {
+      background: var(--elevated);
+      color: var(--fg);
+      text-decoration: none;
+    }
+
+    .content { padding: 36px 44px 80px; min-width: 0; }
+    section { margin-bottom: 64px; scroll-margin-top: 76px; }
+    h1 { font-size: 40px; line-height: 1.15; letter-spacing: -0.8px; margin: 12px 0 16px; }
+    h2 {
+      font-size: 26px;
+      letter-spacing: -0.4px;
+      margin: 0 0 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 { font-size: 18px; margin: 24px 0 10px; }
+    p { color: var(--muted); margin: 0 0 14px; }
+
+    /* Cards & Grids */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 24px 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 20px 0; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .stat-num { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+    .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .hero {
+      padding: 32px;
+      border-radius: 16px;
+      background: radial-gradient(circle at top right, rgba(56,189,248,0.16), transparent 45%),
+                  radial-gradient(circle at bottom left, rgba(52,211,153,0.10), transparent 45%),
+                  var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    /* Code blocks */
+    .code-wrap {
+      position: relative;
+      margin: 12px 0 20px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: rgba(255,255,255,0.04);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .copy-btn {
+      background: rgba(255,255,255,0.08);
+      color: #e2e8f0;
+      border: none;
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(56,189,248,0.28); }
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      color: #e2e8f0;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      margin: 14px 0 22px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--elevated);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    tr:last-child td { border-bottom: none; }
+    td code {
+      background: var(--elevated);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    /* Interactive Infographic Containers */
+    .infographic {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin: 20px 0;
+      box-shadow: var(--shadow);
+    }
+    .info-detail {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .svg-node { cursor: pointer; transition: opacity 0.15s; }
+    .svg-node:hover { opacity: 0.85; }
+
+    .callout {
+      padding: 14px 16px;
+      border-radius: 10px;
+      border-left: 4px solid var(--accent);
+      background: rgba(56,189,248,0.08);
+      margin: 16px 0;
+      font-size: 13.5px;
+    }
+    .callout-green { border-left-color: var(--accent-2); background: rgba(52,211,153,0.08); }
+    .callout-warn { border-left-color: var(--warn); background: rgba(251,191,36,0.09); }
+
+    .pill-yes { color: var(--accent-2); font-weight: 700; }
+    .pill-no { color: var(--danger); font-weight: 700; }
+    .pill-paid { color: var(--warn); font-weight: 700; }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .content { padding: 24px 18px 60px; }
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .search-box { width: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="6" cy="6" r="3" stroke="#38bdf8" stroke-width="2"/>
+        <circle cx="18" cy="8" r="3" stroke="#34d399" stroke-width="2"/>
+        <circle cx="6" cy="18" r="3" stroke="#c084fc" stroke-width="2"/>
+        <path d="M6 9v6M9 6h4a5 5 0 0 1 5 2" stroke="#93a4be" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span>DeepGit</span>
+      <span class="badge badge-cyan">v0.2.0</span>
+      <span class="badge badge-green">MIT</span>
+    </div>
+    <div class="topbar-spacer"></div>
+    <input id="docSearch" class="search-box" type="search" placeholder="Filter commands, RPCs, settings..." aria-label="Filter documentation tables" />
+    <button id="themeToggle" class="btn" type="button">Light / Dark</button>
+    <a class="btn btn-primary" href="#build-deploy">Get Started</a>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="Documentation navigation">
+      <div class="nav-group">
+        <div class="nav-title">Overview</div>
+        <a class="nav-link" href="#overview">Introduction &amp; Goals</a>
+        <a class="nav-link" href="#architecture">Rust + TS Architecture</a>
+        <a class="nav-link" href="#comparison">Ecosystem Comparison</a>
+        <a class="nav-link" href="#visual-tour">Canvas Visuals &amp; Topology</a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-title">Feature Reference</div>
+        <a class="nav-link" href="#features-archaeology">Archaeology &amp; Blame</a>
+        <a class="nav-link" href="#features-graph">Commit Graph &amp; History</a>
+        <a class="nav-link" href="#features-rebase">Interactive Rebase &amp; Safety</a>
+        <a class="nav-link" href="#features-ai">Subscription + BYOK AI</a>
+        <a class="nav-link" href="#features-prs">Direct PR Hub &amp; Patches</a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-title">Developer API</div>
+        <a class="nav-link" href="#commands">Commands (21)</a>
+        <a class="nav-link" href="#configuration">Configuration (14)</a>
+        <a class="nav-link" href="#rpc-protocol">Rust JSON-RPC Spec (39)</a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-title">Release &amp; Governance</div>
+        <a class="nav-link" href="#build-deploy">Build &amp; Deploy VSIX</a>
+        <a class="nav-link" href="#publishing">Marketplace &amp; GitHub Pages</a>
+        <a class="nav-link" href="#contributing">Contribution Guide</a>
+        <a class="nav-link" href="#licensing">Licensing &amp; Clean-Room IP</a>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- HERO / OVERVIEW -->
+      <section id="overview">
+        <div class="hero">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <span class="badge badge-cyan">Rust + gitoxide (gix 0.91)</span>
+            <span class="badge badge-green">Zero Account Walls · Zero Telemetry</span>
+            <span class="badge badge-purple">100% Free for Private Repos</span>
+          </div>
+          <h1>DeepGit: High-Performance Git Intelligence for VS Code</h1>
+          <p style="font-size:16px;max-width:860px;">
+            DeepGit is a clean-room, MIT-licensed Visual Studio Code extension combining a native multi-threaded <strong>Rust sidecar daemon</strong> (<code>deepgit-core</code>) with a lightweight TypeScript bridge and <strong>60 FPS HTML5 Canvas</strong> visualizations—giving every developer Commit Graph, Visual File &amp; Line History, Interactive Rebase, Worktrees, Reflog recovery, and Subscription/BYOK AI with zero paywalls.
+          </p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;">
+            <a class="btn btn-primary" href="#build-deploy">Build &amp; Install VSIX</a>
+            <a class="btn" href="#architecture">Explore Architecture</a>
+            <a class="btn" href="#contributing">Contributor Guide</a>
+            <a class="btn" href="#licensing">MIT License</a>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card">
+            <div class="stat-num">39</div>
+            <div class="stat-label">Typed Rust JSON-RPC Methods (<code>deepgit-core</code>)</div>
+          </div>
+          <div class="card">
+            <div class="stat-num">12</div>
+            <div class="stat-label">AI Modes: Subscriptions + Local Ollama + BYOK</div>
+          </div>
+          <div class="card">
+            <div class="stat-num">1.57 MB</div>
+            <div class="stat-label">Packaged <code>.vsix</code> incl. Release Rust Binary</div>
+          </div>
+          <div class="card">
+            <div class="stat-num">0</div>
+            <div class="stat-label">Accounts, Telemetry Hooks, or Repo Paywalls</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE INFOGRAPHIC 1: ARCHITECTURE -->
+      <section id="architecture">
+        <h2>1. System Architecture Infographic</h2>
+        <p>
+          VS Code's Extension Host runs on Node.js, so DeepGit isolates ~85–90% of CPU-heavy Git work inside a crash-isolated Rust process (<code>deepgit-core</code>) communicating over <code>Content-Length</code>-framed JSON-RPC via <code>stdio</code>—the same proven pattern used by <code>rust-analyzer</code>. Click any component below to inspect its exact implementation files and responsibilities.
+        </p>
+
+        <div class="infographic">
+          <svg viewBox="0 0 980 340" width="100%" role="img" aria-label="DeepGit Rust and TypeScript System Architecture">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+              </marker>
+            </defs>
+
+            <!-- Zone backgrounds -->
+            <rect x="12" y="12" width="300" height="316" rx="12" fill="rgba(56,189,248,0.06)" stroke="#26324a"/>
+            <text x="28" y="36" fill="#38bdf8" font-size="12" font-weight="700">HTML5 CANVAS WEBVIEWS (BROWSER)</text>
+
+            <rect x="338" y="12" width="300" height="316" rx="12" fill="rgba(192,132,252,0.06)" stroke="#26324a"/>
+            <text x="354" y="36" fill="#c084fc" font-size="12" font-weight="700">THIN TS EXTENSION HOST (~15%)</text>
+
+            <rect x="664" y="12" width="304" height="316" rx="12" fill="rgba(52,211,153,0.06)" stroke="#26324a"/>
+            <text x="680" y="36" fill="#34d399" font-size="12" font-weight="700">RUST SIDECAR DAEMON (~85%)</text>
+
+            <!-- Left Column Nodes -->
+            <g class="svg-node" data-node="graph-ui">
+              <rect x="28" y="56" width="268" height="74" rx="8" fill="#172033" stroke="#38bdf8"/>
+              <text x="44" y="82" fill="#e5ecf6" font-size="13" font-weight="700">Canvas Commit Graph</text>
+              <text x="44" y="102" fill="#93a4be" font-size="11">Virtualized 60 FPS DAG, WIP row, Ctrl+Click diff</text>
+              <text x="44" y="118" fill="#38bdf8" font-size="10">src/webviews/commit-graph/</text>
+            </g>
+
+            <g class="svg-node" data-node="rebase-ui">
+              <rect x="28" y="146" width="268" height="74" rx="8" fill="#172033" stroke="#38bdf8"/>
+              <text x="44" y="172" fill="#e5ecf6" font-size="13" font-weight="700">Interactive Rebase Editor</text>
+              <text x="44" y="192" fill="#93a4be" font-size="11">Canvas topology rail, drag/drop, conflict drawer</text>
+              <text x="44" y="208" fill="#38bdf8" font-size="10">src/webviews/interactive-rebase/</text>
+            </g>
+
+            <g class="svg-node" data-node="history-ui">
+              <rect x="28" y="236" width="268" height="74" rx="8" fill="#172033" stroke="#38bdf8"/>
+              <text x="44" y="262" fill="#e5ecf6" font-size="13" font-weight="700">Visual File &amp; Line History</text>
+              <text x="44" y="282" fill="#93a4be" font-size="11">Churn Canvas chart, git log -L, workspace diff</text>
+              <text x="44" y="298" fill="#38bdf8" font-size="10">src/webviews/file-history/</text>
+            </g>
+
+            <!-- Center Column Nodes -->
+            <g class="svg-node" data-node="ts-views">
+              <rect x="354" y="56" width="268" height="74" rx="8" fill="#172033" stroke="#c084fc"/>
+              <text x="370" y="82" fill="#e5ecf6" font-size="13" font-weight="700">VS Code Native Surfaces</text>
+              <text x="370" y="102" fill="#93a4be" font-size="11">Blame, Heatmap, CodeLens, Trees, deepgit-rev://</text>
+              <text x="370" y="118" fill="#c084fc" font-size="10">src/views/* &amp; FeatureRegistry</text>
+            </g>
+
+            <g class="svg-node" data-node="ai-pr">
+              <rect x="354" y="146" width="268" height="74" rx="8" fill="#172033" stroke="#c084fc"/>
+              <text x="370" y="172" fill="#e5ecf6" font-size="13" font-weight="700">Subscription + BYOK AI &amp; PR Hub</text>
+              <text x="370" y="192" fill="#93a4be" font-size="11">vscode.lm, GitHub OAuth, CLIs, SecretStorage</text>
+              <text x="370" y="208" fill="#c084fc" font-size="10">src/core/aiService.ts &amp; prService.ts</text>
+            </g>
+
+            <g class="svg-node" data-node="rpc-client">
+              <rect x="354" y="236" width="268" height="74" rx="8" fill="#172033" stroke="#c084fc"/>
+              <text x="370" y="262" fill="#e5ecf6" font-size="13" font-weight="700">RustSidecarClient (IPC)</text>
+              <text x="370" y="282" fill="#93a4be" font-size="11">Resolves bin/, spawns &amp; auto-recovers sidecar</text>
+              <text x="370" y="298" fill="#c084fc" font-size="10">src/core/rustClient.ts</text>
+            </g>
+
+            <!-- Right Column Nodes -->
+            <g class="svg-node" data-node="rust-rpc">
+              <rect x="680" y="56" width="272" height="74" rx="8" fill="#172033" stroke="#34d399"/>
+              <text x="696" y="82" fill="#e5ecf6" font-size="13" font-weight="700">JSON-RPC Router &amp; Lane Engine</text>
+              <text x="696" y="102" fill="#93a4be" font-size="11">39 methods, compute_graph_lanes() DAG layout</text>
+              <text x="696" y="118" fill="#34d399" font-size="10">rust/src/main.rs &amp; protocol.rs</text>
+            </g>
+
+            <g class="svg-node" data-node="rust-gix">
+              <rect x="680" y="146" width="272" height="74" rx="8" fill="#172033" stroke="#34d399"/>
+              <text x="696" y="172" fill="#e5ecf6" font-size="13" font-weight="700">Pure-Rust gitoxide (gix 0.91)</text>
+              <text x="696" y="192" fill="#93a4be" font-size="11">Repo discover, blame_file, commit-graph checks</text>
+              <text x="696" y="208" fill="#34d399" font-size="10">rust/src/git_engine.rs (GixHybridEngine)</text>
+            </g>
+
+            <g class="svg-node" data-node="rust-cli">
+              <rect x="680" y="236" width="272" height="74" rx="8" fill="#172033" stroke="#34d399"/>
+              <text x="696" y="262" fill="#e5ecf6" font-size="13" font-weight="700">Git CLI Fallback &amp; Write Ops</text>
+              <text x="696" y="282" fill="#93a4be" font-size="11">merge-tree, log -L, rebase, worktrees, patches</text>
+              <text x="696" y="298" fill="#34d399" font-size="10">std::process::Command ("git -C ...")</text>
+            </g>
+
+            <!-- Connectors -->
+            <line x1="296" y1="93" x2="352" y2="93" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+            <line x1="296" y1="183" x2="352" y2="183" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+            <line x1="296" y1="273" x2="352" y2="273" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+            <line x1="622" y1="273" x2="678" y2="93" stroke="#34d399" stroke-width="2" marker-end="url(#arrow)"/>
+            <line x1="816" y1="130" x2="816" y2="144" stroke="#34d399" stroke-width="2" marker-end="url(#arrow)"/>
+            <line x1="816" y1="220" x2="816" y2="234" stroke="#34d399" stroke-width="2" marker-end="url(#arrow)"/>
+          </svg>
+          <div id="archDetail" class="info-detail">
+            <strong>Click any block in the architecture diagram</strong> to inspect its exact responsibilities, caching behavior, and source path.
+          </div>
+        </div>
+      </section>
+
+      <!-- INFOGRAPHIC 2: COMPARISON MATRIX -->
+      <section id="comparison">
+        <h2>2. Ecosystem Comparison Matrix</h2>
+        <p>
+          DeepGit combines the code archaeology of GitLens, the Canvas graph ergonomics of Git Graph, and the granular line/folder history of Git History—without private-repo paywalls, account nags, or Node.js event-loop blocking.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>DeepGit (MIT)</th>
+                <th>GitLens (Community / Pro)</th>
+                <th>Git Graph (Archived)</th>
+                <th>Git History</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Private Repos Unlocked 100% Free</td>
+                <td><span class="pill-yes">Yes (All Features)</span></td>
+                <td><span class="pill-paid">Pro Required ($8–$18/mo)</span></td>
+                <td><span class="pill-yes">Yes (Graph Only)</span></td>
+                <td><span class="pill-yes">Yes (History Only)</span></td>
+              </tr>
+              <tr>
+                <td>Zero Accounts &amp; Zero Telemetry</td>
+                <td><span class="pill-yes">Yes (Local-First)</span></td>
+                <td><span class="pill-no">GitKraken Account Prompts</span></td>
+                <td><span class="pill-yes">Yes</span></td>
+                <td><span class="pill-yes">Yes</span></td>
+              </tr>
+              <tr>
+                <td>Native Rust Engine (<code>gitoxide</code>)</td>
+                <td><span class="pill-yes">Yes (Sidecar Daemon)</span></td>
+                <td><span class="pill-no">Node.js CLI Spawns</span></td>
+                <td><span class="pill-no">Node.js CLI Spawns</span></td>
+                <td><span class="pill-no">Node.js CLI Spawns</span></td>
+              </tr>
+              <tr>
+                <td>Canvas Commit Graph + WIP Row + 2-Commit Diff</td>
+                <td><span class="pill-yes">Yes</span></td>
+                <td><span class="pill-paid">Pro on Private Repos</span></td>
+                <td><span class="pill-yes">Yes</span></td>
+                <td><span class="pill-no">No</span></td>
+              </tr>
+              <tr>
+                <td>Visual File, Line (<code>-L</code>) &amp; Folder History</td>
+                <td><span class="pill-yes">Yes (Canvas + Line Snippets)</span></td>
+                <td><span class="pill-paid">Visual History Pro on Private</span></td>
+                <td><span class="pill-no">No</span></td>
+                <td><span class="pill-yes">Yes</span></td>
+              </tr>
+              <tr>
+                <td>Interactive Rebase + Live Conflict Drawer</td>
+                <td><span class="pill-yes">Yes (CustomTextEditor)</span></td>
+                <td><span class="pill-yes">Yes</span></td>
+                <td><span class="pill-no">No</span></td>
+                <td><span class="pill-no">No</span></td>
+              </tr>
+              <tr>
+                <td>Proactive <code>merge-tree</code> Conflict Check</td>
+                <td><span class="pill-yes">Yes</span></td>
+                <td><span class="pill-paid">Pro / Cloud</span></td>
+                <td><span class="pill-no">No</span></td>
+                <td><span class="pill-no">No</span></td>
+              </tr>
+              <tr>
+                <td>AI: Subscriptions + Local Ollama + BYOK Keys</td>
+                <td><span class="pill-yes">12 Modes (Zero Markup)</span></td>
+                <td><span class="pill-paid">GitKraken Token Quota</span></td>
+                <td><span class="pill-no">No</span></td>
+                <td><span class="pill-no">No</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE INFOGRAPHIC 3: VISUAL TOPOLOGY -->
+      <section id="visual-tour">
+        <h2>3. Canvas Commit Graph &amp; Rebase Topology Visual</h2>
+        <p>
+          DeepGit pre-computes lane geometry in Rust (<code>compute_graph_lanes</code>) so the browser Canvas renders only visible rows at 60 FPS. In the Interactive Rebase editor, a companion Canvas spine visualizes <code>squash</code> and <code>fixup</code> folding curves directly beside drag-and-drop rows.
+        </p>
+
+        <div class="grid-2">
+          <div class="infographic">
+            <h3 style="margin-top:0;">Commit Graph Lane Model</h3>
+            <svg viewBox="0 0 420 190" width="100%" role="img" aria-label="Commit Graph Canvas Lane Diagram">
+              <!-- WIP row -->
+              <line x1="34" y1="24" x2="34" y2="54" stroke="#fbbf24" stroke-width="2" stroke-dasharray="3 3"/>
+              <circle cx="34" cy="24" r="6" fill="#0b0f17" stroke="#fbbf24" stroke-width="2" stroke-dasharray="2 2"/>
+              <rect x="92" y="13" width="38" height="20" rx="4" fill="rgba(251,191,36,0.18)" stroke="#fbbf24"/>
+              <text x="101" y="27" fill="#fbbf24" font-size="10" font-weight="700">WIP</text>
+              <text x="138" y="27" fill="#fbbf24" font-size="12" font-weight="600">Uncommitted Changes (2 files)</text>
+
+              <!-- Edges -->
+              <line x1="34" y1="54" x2="34" y2="162" stroke="#38bdf8" stroke-width="2"/>
+              <path d="M 34 54 C 34 72, 54 72, 54 90 L 54 126 C 54 144, 34 144, 34 162" fill="none" stroke="#c084fc" stroke-width="2"/>
+              <path d="M 34 54 C 34 80, 74 80, 74 126 C 74 146, 34 146, 34 162" fill="none" stroke="#34d399" stroke-width="2"/>
+
+              <!-- Nodes -->
+              <circle cx="34" cy="54" r="8" fill="none" stroke="#38bdf8" stroke-width="1.5"/>
+              <circle cx="34" cy="54" r="5" fill="#38bdf8"/>
+              <rect x="92" y="43" width="84" height="20" rx="4" fill="rgba(56,189,248,0.2)" stroke="#38bdf8"/>
+              <text x="99" y="57" fill="#e5ecf6" font-size="10" font-weight="700">HEAD -&gt; main</text>
+              <text x="184" y="57" fill="#e5ecf6" font-size="12">Merge feat/canvas-graph</text>
+
+              <circle cx="54" cy="90" r="4.5" fill="#c084fc"/>
+              <text x="92" y="94" fill="#e5ecf6" font-size="12">feat(graph): 60 FPS Canvas DAG</text>
+
+              <circle cx="74" cy="126" r="4.5" fill="#34d399"/>
+              <text x="92" y="130" fill="#e5ecf6" font-size="12">feat(rust): gix blame_file cache</text>
+
+              <circle cx="34" cy="162" r="4.5" fill="#38bdf8"/>
+              <text x="92" y="166" fill="#93a4be" font-size="12">chore: initial DeepGit scaffold</text>
+            </svg>
+          </div>
+
+          <div class="infographic">
+            <h3 style="margin-top:0;">Interactive Rebase Action Topology</h3>
+            <svg viewBox="0 0 420 190" width="100%" role="img" aria-label="Interactive Rebase Topology Diagram">
+              <line x1="28" y1="24" x2="28" y2="164" stroke="rgba(255,255,255,0.2)" stroke-width="2"/>
+              <path d="M 52 94 C 52 74, 28 74, 28 58" fill="none" stroke="#c084fc" stroke-width="2"/>
+              <path d="M 52 130 C 52 94, 28 94, 28 58" fill="none" stroke="#34d399" stroke-width="2"/>
+
+              <circle cx="28" cy="24" r="5.5" fill="#38bdf8"/>
+              <text x="72" y="28" fill="#e5ecf6" font-size="12"><code>pick</code> 9f4c21a — streaming blame cache</text>
+
+              <circle cx="28" cy="58" r="5.5" fill="#fbbf24"/>
+              <text x="72" y="62" fill="#e5ecf6" font-size="12"><code>reword</code> 3b81d04 — inline message edit</text>
+
+              <circle cx="52" cy="94" r="5.5" fill="#c084fc"/>
+              <text x="72" y="98" fill="#e5ecf6" font-size="12"><code>squash</code> 7e10a9c — folds into parent</text>
+
+              <circle cx="52" cy="130" r="5.5" fill="#34d399"/>
+              <text x="72" y="134" fill="#e5ecf6" font-size="12"><code>fixup</code> 1d55e80 — folds, discards msg</text>
+
+              <circle cx="28" cy="164" r="4.5" fill="#0b0f17" stroke="#fb7185" stroke-width="2"/>
+              <text x="72" y="168" fill="#93a4be" font-size="12" text-decoration="line-through"><code>drop</code> 44c9b12 — removed from history</text>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURES: ARCHAEOLOGY -->
+      <section id="features-archaeology">
+        <h2>4. Code Archaeology: Blame, Heatmap, CodeLens &amp; Autolinks</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">Unified <code>BlameCacheService</code></h3>
+            <p>Instead of spawning <code>git blame</code> on every cursor move, <code>BlameCacheService</code> requests <code>git/blameFile</code> once per file and caches it until save. Clean files use pure-Rust <code>gix::Repository::blame_file</code>; files with uncommitted edits automatically fall back to <code>git blame --line-porcelain</code>.</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Gutter Heatmap &amp; CodeLens</h3>
+            <p>Toggleable 6-bucket age heatmap (<code>#f48771</code> hot -> <code>#647387</code> cold) marks recent vs. legacy code in the editor gutter. Optional symbol CodeLens summarizes unique author counts and latest commit timestamps above classes/functions (skipped above 5,000 lines).</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Rich Hovers &amp; Virtual Diffs</h3>
+            <p>Hovering any line renders commit summary, relative time, engine tag, and one-click command links to jump directly into the Commit Graph or open a side-by-side <code>deepgit-rev://</code> diff against the parent commit.</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Autolinks (<code>#123</code> &amp; Custom Regex)</h3>
+            <p>Auto-detects GitHub/GitLab <code>origin</code> remotes to linkify <code>#123</code> issue/PR numbers in hovers, and supports custom prefix rules via <code>deepgit.autolinks</code> (e.g., <code>JIRA-123</code>).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURES: GRAPH & HISTORY -->
+      <section id="features-graph">
+        <h2>5. Commit Graph, File/Line History &amp; Compare</h2>
+        <ul>
+          <li><strong>Uncommitted Changes (<code>WIP</code>) Row:</strong> Displays staged, modified, and untracked counts at row 0 with click-to-diff vs. <code>HEAD</code> and right-click <em>Stash / Clean / Discard</em> actions.</li>
+          <li><strong><code>Ctrl+Click</code> / <code>Cmd+Click</code> 2-Commit Diff:</strong> Select any commit, then <code>Ctrl+Click</code> a second commit to run <code>git/compareRefs</code> + <code>git/mergeTree</code> and diff any changed file.</li>
+          <li><strong>Graph Filters &amp; Repo Health:</strong> Filter by commit message, author, code string (<code>git -S</code>), branch, remote visibility, or hide merges—plus one-click <strong>Fetch</strong>, <strong>Load More (+250)</strong>, and <strong>Optimize</strong> (writes <code>commit-graph</code> &amp; runs <code>git gc --auto</code>).</li>
+          <li><strong>File, Line (<code>-L</code>) &amp; Folder History:</strong> Right-click files or folders in Explorer, or select lines in any editor, to inspect churn charts, line-level patch evolution, open historical revisions, or diff against the current workspace file.</li>
+        </ul>
+      </section>
+
+      <!-- FEATURES: REBASE & SAFETY -->
+      <section id="features-rebase">
+        <h2>6. Interactive Rebase, Worktrees &amp; Reflog Recovery</h2>
+        <div class="grid-3">
+          <div class="card">
+            <h3 style="margin-top:0;">Visual Rebase Editor</h3>
+            <p>Registers as default <code>CustomTextEditorProvider</code> for <code>**/git-rebase-todo</code>. Drag-and-drop or move commits with <code>↑/↓</code>, switch actions, edit <code>reword</code> messages inline, and inspect live conflicted files.</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Worktree Management</h3>
+            <p>Create, open in a new window, or remove parallel Git worktrees from the <strong>Branches &amp; Worktrees</strong> view or directly from open Pull Requests.</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Reflog &amp; Stash Recovery</h3>
+            <p>Browse local <code>HEAD</code> movements in <strong>Reflog &amp; Stashes</strong> and recover orphaned commits to a new branch in one click, or Apply/Pop/Drop stashes.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURES: AI -->
+      <section id="features-ai">
+        <h2>7. Multi-Subscription + BYOK AI Architecture</h2>
+        <p>
+          DeepGit never locks AI behind proprietary tokens. Run <strong>DeepGit: Configure AI &amp; Subscription</strong> (<code>deepgit.configureAI</code>) to connect either an existing subscription you already pay for or a BYOK API key stored encrypted in <code>vscode.SecretStorage</code>.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mode (<code>deepgit.features.aiProvider</code>)</th>
+                <th>Category</th>
+                <th>Auth Mechanism</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>vscode-lm</code></td><td>IDE Subscription</td><td><code>vscode.lm.selectChatModels()</code></td><td>Uses active Copilot / IDE chat models; zero API key.</td></tr>
+              <tr><td><code>github-models</code></td><td>GitHub Subscription</td><td><code>vscode.authentication</code> (GitHub)</td><td>Calls <code>models.inference.ai.azure.com</code> with your GitHub token.</td></tr>
+              <tr><td><code>claude-cli</code></td><td>Claude Pro/Max CLI</td><td>Local <code>claude -p</code> subprocess</td><td>Uses your authenticated Claude CLI session.</td></tr>
+              <tr><td><code>gemini-cli</code></td><td>Gemini CLI</td><td>Local <code>gemini -p</code> subprocess</td><td>Uses your authenticated Gemini CLI session.</td></tr>
+              <tr><td><code>codex-cli</code></td><td>ChatGPT / Codex CLI</td><td>Local <code>codex exec</code> subprocess</td><td>Uses your authenticated OpenAI Codex CLI session.</td></tr>
+              <tr><td><code>custom-cli</code></td><td>Custom CLI Wrapper</td><td><code>deepgit.ai.customCliCommand</code></td><td>Pipe prompts to any local script or enterprise wrapper.</td></tr>
+              <tr><td><code>ollama</code></td><td>Local Offline</td><td>HTTP <code>127.0.0.1:11434/api/chat</code></td><td>100% air-gapped local inference (default model <code>llama3.2</code>).</td></tr>
+              <tr><td><code>openai</code> / <code>gemini</code> / <code>anthropic</code> / <code>custom-openai</code></td><td>BYOK API Key</td><td><code>vscode.SecretStorage</code></td><td>Keys never touch <code>settings.json</code>. Configurable endpoint &amp; model.</td></tr>
+              <tr><td><code>disabled</code></td><td>Off (Default)</td><td>None</td><td>Zero AI network requests or prompts.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- FEATURES: PRs & PATCHES -->
+      <section id="features-prs">
+        <h2>8. Direct Pull Request Hub &amp; Patch Sharing</h2>
+        <p>
+          <strong>Pull Requests</strong> (<code>deepgit.prView</code>) connects directly to GitHub (via <code>vscode.authentication.getSession('github', ['repo'])</code>) or GitLab (via PAT in <code>SecretStorage</code>) with no middleman cloud server. Open PRs in your browser or spin up a dedicated worktree for any PR branch with one click. Use <strong>Copy Patch</strong> on commits and <strong>Apply Patch from Clipboard</strong> (<code>git apply --3way</code>) for lightweight offline patch sharing.
+        </p>
+      </section>
+
+      <!-- COMMANDS TABLE -->
+      <section id="commands">
+        <h2>9. Command Reference (21 Commands)</h2>
+        <div class="table-wrap">
+          <table class="searchable-table">
+            <thead>
+              <tr><th>Command ID</th><th>Title</th><th>Surface</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>deepgit.openCommitGraph</code></td><td>DeepGit: Open Commit Graph</td><td>Command Palette, SCM Title, View Title</td></tr>
+              <tr><td><code>deepgit.openVisualFileHistory</code></td><td>DeepGit: View File History</td><td>Editor Context, Explorer Context, Sidebar</td></tr>
+              <tr><td><code>deepgit.viewLineHistory</code></td><td>DeepGit: View Line History</td><td>Editor Context, Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.viewFolderHistory</code></td><td>DeepGit: View Folder History</td><td>Explorer Context (Folders)</td></tr>
+              <tr><td><code>deepgit.openInteractiveRebasePreview</code></td><td>DeepGit: Open Interactive Rebase Layout Preview</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.toggleInlineBlame</code></td><td>DeepGit: Toggle Inline Blame</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.toggleGutterHeatmap</code></td><td>DeepGit: Toggle Gutter Heatmap</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.toggleCodeLens</code></td><td>DeepGit: Toggle Authorship CodeLens</td><td>Command Palette</td></tr>
+              <tr><td><code>deepgit.configureAI</code></td><td>DeepGit: Configure AI &amp; Subscription</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.aiGenerateCommitMessage</code></td><td>DeepGit: Generate Commit Message (AI)</td><td>SCM Title, Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.checkMergeConflicts</code></td><td>DeepGit: Check Branch Conflicts (merge-tree)</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.createWorktree</code></td><td>DeepGit: Create Worktree</td><td>Branches &amp; Worktrees View Title</td></tr>
+              <tr><td><code>deepgit.openWorktree</code></td><td>DeepGit: Open Worktree in New Window</td><td>Worktree Context Menu</td></tr>
+              <tr><td><code>deepgit.removeWorktree</code></td><td>DeepGit: Remove Worktree</td><td>Worktree Context Menu</td></tr>
+              <tr><td><code>deepgit.recoverReflogCommit</code></td><td>DeepGit: Recover Commit to New Branch</td><td>Reflog Context Menu</td></tr>
+              <tr><td><code>deepgit.applyPatchFromClipboard</code></td><td>DeepGit: Apply Patch from Clipboard</td><td>Command Palette</td></tr>
+              <tr><td><code>deepgit.connectGitHubAuth</code></td><td>DeepGit: Connect GitHub Account</td><td>Pull Requests View</td></tr>
+              <tr><td><code>deepgit.connectGitLabAuth</code></td><td>DeepGit: Connect GitLab Token</td><td>Pull Requests View</td></tr>
+              <tr><td><code>deepgit.checkoutPrWorktree</code></td><td>DeepGit: Open PR in Worktree</td><td>Pull Request Context Menu</td></tr>
+              <tr><td><code>deepgit.openCommitFileDiff</code></td><td>DeepGit: Open Commit File Diff</td><td>Hover Links</td></tr>
+              <tr><td><code>deepgit.refreshViews</code></td><td>DeepGit: Refresh All Views</td><td>View Title</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CONFIGURATION TABLE -->
+      <section id="configuration">
+        <h2>10. Configuration Schema (14 Settings)</h2>
+        <div class="table-wrap">
+          <table class="searchable-table">
+            <thead>
+              <tr><th>Setting Key</th><th>Type &amp; Default</th><th>Description</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>deepgit.features.inlineBlame</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Active-line inline blame decoration.</td></tr>
+              <tr><td><code>deepgit.features.gutterHeatmap</code></td><td><code>boolean</code> (<code>false</code>)</td><td>6-bucket age-based gutter heatmap.</td></tr>
+              <tr><td><code>deepgit.features.codeLens</code></td><td><code>boolean</code> (<code>false</code>)</td><td>Authorship CodeLens above functions &amp; classes.</td></tr>
+              <tr><td><code>deepgit.features.homeView</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show Overview view in Activity Bar.</td></tr>
+              <tr><td><code>deepgit.features.prHub</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show direct GitHub/GitLab Pull Requests view.</td></tr>
+              <tr><td><code>deepgit.features.reflog</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show Reflog &amp; Stashes recovery view.</td></tr>
+              <tr><td><code>deepgit.features.commitGraph</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Enable Canvas Commit Graph panel.</td></tr>
+              <tr><td><code>deepgit.features.interactiveRebase</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Enable visual <code>git-rebase-todo</code> custom editor.</td></tr>
+              <tr><td><code>deepgit.features.aiProvider</code></td><td><code>string</code> (<code>"disabled"</code>)</td><td>Active AI subscription, local Ollama, or BYOK provider.</td></tr>
+              <tr><td><code>deepgit.ai.model</code></td><td><code>string</code> (<code>""</code>)</td><td>Optional model override for the chosen AI provider.</td></tr>
+              <tr><td><code>deepgit.ai.endpoint</code></td><td><code>string</code> (<code>"http://127.0.0.1:11434"</code>)</td><td>Base URL for Ollama or custom OpenAI-compatible APIs.</td></tr>
+              <tr><td><code>deepgit.ai.customCliCommand</code></td><td><code>string</code> (<code>""</code>)</td><td>Executable invoked when <code>aiProvider</code> is <code>"custom-cli"</code>.</td></tr>
+              <tr><td><code>deepgit.autolinks</code></td><td><code>array</code> (<code>[]</code>)</td><td>Objects <code>{"prefix": "JIRA-", "url": "...&lt;num&gt;"}</code>.</td></tr>
+              <tr><td><code>deepgit.rustCorePath</code></td><td><code>string</code> (<code>""</code>)</td><td>Custom path override for <code>deepgit-core</code> binary.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- JSON-RPC PROTOCOL -->
+      <section id="rpc-protocol">
+        <h2>11. Rust JSON-RPC Sidecar Protocol (39 Methods)</h2>
+        <p>
+          Messages between the Extension Host and <code>deepgit-core</code> use LSP-style <code>Content-Length: &lt;bytes&gt;\r\n\r\n&lt;json&gt;</code> framing over <code>stdin</code>/<code>stdout</code>.
+        </p>
+
+        <div class="code-wrap">
+          <div class="code-header"><span>Wire Framing Example</span><button class="copy-btn" data-copy="wire">Copy</button></div>
+          <pre id="code-wire">Content-Length: 52
+
+{"jsonrpc":"2.0","id":1,"method":"ping","params":{}}</pre>
+        </div>
+
+        <div class="table-wrap">
+          <table class="searchable-table">
+            <thead>
+              <tr><th>Method</th><th>Params</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>ping</code></td><td><code>{}</code></td><td>Health check returning <code>{"status":"ok","engine":"deepgit-core","gix":true}</code>.</td></tr>
+              <tr><td><code>git/graph</code></td><td><code>repoPath, limit, skip, query, branch, author, codeSearch, includeRemotes, hideMerges</code></td><td>Topologically ordered commits, computed Canvas lane/edge geometry, branches, stashes, worktrees &amp; WIP summary.</td></tr>
+              <tr><td><code>git/blameFile</code></td><td><code>repoPath, filePath</code></td><td>Full-file blame via pure-Rust <code>gix::blame_file</code> (clean files) or porcelain CLI fallback (dirty files).</td></tr>
+              <tr><td><code>git/blameLine</code></td><td><code>repoPath, filePath, line</code></td><td>Single-line blame query.</td></tr>
+              <tr><td><code>git/fileHistory</code></td><td><code>repoPath, filePath, limit</code></td><td>Commit &amp; churn (<code>+add/-del</code>) history for a file or folder.</td></tr>
+              <tr><td><code>git/lineHistory</code></td><td><code>repoPath, filePath, startLine, endLine, limit</code></td><td>Runs <code>git log -L</code> for targeted line ranges with inline diff snippets.</td></tr>
+              <tr><td><code>git/workingChanges</code></td><td><code>repoPath</code></td><td>Staged, unstaged, and untracked file list.</td></tr>
+              <tr><td><code>git/commitDetails</code></td><td><code>repoPath, hash</code></td><td>Full metadata + changed file numstats.</td></tr>
+              <tr><td><code>git/showFile</code></td><td><code>repoPath, rev, filePath</code></td><td>Serves historical blobs for <code>deepgit-rev://</code> virtual diffs.</td></tr>
+              <tr><td><code>git/compareRefs</code></td><td><code>repoPath, base, target</code></td><td>Ahead/behind counts, diff files, and commit list.</td></tr>
+              <tr><td><code>git/mergeTree</code></td><td><code>repoPath, base, target</code></td><td>Non-destructive <code>git merge-tree --write-tree</code> conflict dry-run.</td></tr>
+              <tr><td><code>git/rebaseState</code></td><td><code>repoPath</code></td><td>Detects active <code>rebase-merge</code>/<code>rebase-apply</code> step &amp; conflict counts.</td></tr>
+              <tr><td><code>git/repoHealth</code> &amp; <code>git/runMaintenance</code></td><td><code>repoPath</code></td><td>Inspects loose/packed objects &amp; commit-graph; runs <code>commit-graph write</code> + <code>git gc --auto</code>.</td></tr>
+              <tr><td><code>git/branches</code>, <code>git/worktrees</code>, <code>git/stashes</code>, <code>git/reflog</code></td><td><code>repoPath</code></td><td>Sidebar resource &amp; recovery data feeds.</td></tr>
+              <tr><td><code>git/checkout</code>, <code>git/createBranch</code>, <code>git/createTag</code>, <code>git/mergeRef</code>, <code>git/rebaseOnto</code>, <code>git/cherryPick</code>, <code>git/revert</code>, <code>git/reset</code></td><td><code>repoPath, target / hash, name, mode</code></td><td>Graph &amp; reflog mutation actions.</td></tr>
+              <tr><td><code>git/createWorktree</code>, <code>git/removeWorktree</code></td><td><code>repoPath, worktreePath, branch, createBranch</code></td><td>Parallel worktree lifecycle management.</td></tr>
+              <tr><td><code>git/stashSave</code>, <code>git/stashApply</code>, <code>git/stashPop</code>, <code>git/stashDrop</code></td><td><code>repoPath, selector, message</code></td><td>Stash creation and sidebar/graph operations.</td></tr>
+              <tr><td><code>git/fetch</code>, <code>git/cleanUntracked</code>, <code>git/discardAll</code></td><td><code>repoPath</code></td><td>Remote fetch/prune and working tree cleanup.</td></tr>
+              <tr><td><code>git/exportPatch</code>, <code>git/applyPatch</code>, <code>git/getStagedDiff</code>, <code>git/createCommit</code></td><td><code>repoPath, hash / patchContent / message</code></td><td>Patch export/apply and AI commit workflow endpoints.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- BUILD & DEPLOY -->
+      <section id="build-deploy">
+        <h2>12. Build, Package &amp; Deploy Into Other VS Code Sessions</h2>
+        <div class="callout">
+          <strong>Binary Resolution Order:</strong> <code>RustSidecarClient</code> checks: (1) <code>deepgit.rustCorePath</code> setting, (2) <code>bin/deepgit-core(.exe)</code>, (3) <code>rust/target/release/deepgit-core(.exe)</code>, (4) <code>rust/target/debug/deepgit-core(.exe)</code>. Running <code>npm run build:all</code> or <code>npm run build:release</code> automatically stages the compiled binary into <code>bin/</code> via <code>scripts/stage-binary.mjs</code>.
+        </div>
+
+        <div class="code-wrap">
+          <div class="code-header"><span>PowerShell / Bash — Build &amp; Install VSIX</span><button class="copy-btn" data-copy="build">Copy</button></div>
+          <pre id="code-build">npm install
+npm run typecheck
+cargo test --manifest-path rust/Cargo.toml
+npm run package:vsix
+
+# Install into VS Code, Insiders, Cursor, or specific Profiles:
+code --install-extension deepgit-0.2.0.vsix --force
+code --profile "Work" --install-extension deepgit-0.2.0.vsix --force</pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <strong>Troubleshooting <code>"Rust core unavailable"</code>:</strong> Open the <strong>Output</strong> panel (<code>Ctrl+Shift+U</code>) and select <strong>DeepGit</strong> to view exact binary search paths and <code>stderr</code>. Note that non-Git folders display <em>"Current folder is not a Git repository"</em>, and Remote SSH/WSL sessions require a binary compiled for the remote host's OS/CPU architecture.
+        </div>
+      </section>
+
+      <!-- PUBLISHING & GITHUB PAGES -->
+      <section id="publishing">
+        <h2>13. Public Marketplace &amp; GitHub Pages Publishing</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">VS Code Marketplace &amp; Open VSX</h3>
+            <ol style="padding-left:18px;color:var(--muted);margin:0;">
+              <li>Register your Publisher ID at <code>marketplace.visualstudio.com/manage</code> and create an Azure DevOps PAT (<em>All accessible organizations</em> + <em>Marketplace: Manage</em>).</li>
+              <li>Add <code>repository</code>, <code>homepage</code>, <code>bugs</code>, and a 128×128 PNG <code>icon</code> to <code>package.json</code>.</li>
+              <li>Publish per-platform targets (<code>win32-x64</code>, <code>linux-x64</code>, <code>darwin-arm64</code>, <code>darwin-x64</code>) via <code>npx @vscode/vsce publish --target &lt;target&gt;</code> and optionally <code>npx ovsx publish</code>.</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Publishing This Docs Site to GitHub Pages</h3>
+            <p>This repository ships with <code>docs/index.html</code>, <code>docs/.nojekyll</code>, and <code>.github/workflows/pages.yml</code>:</p>
+            <ol style="padding-left:18px;color:var(--muted);margin:0;">
+              <li>Push this repository to GitHub (<code>main</code> branch).</li>
+              <li>In GitHub: <strong>Settings → Pages → Source</strong>, choose <strong>GitHub Actions</strong> (or <strong>Deploy from a branch → main /docs</strong>).</li>
+              <li>Your live single-page docs site publishes automatically at <code>https://&lt;user&gt;.github.io/deepgit/</code>.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONTRIBUTING -->
+      <section id="contributing">
+        <h2>14. Professional Contribution Guide</h2>
+        <h3>Repository Layout</h3>
+        <div class="code-wrap">
+          <div class="code-header"><span>Directory Map</span><button class="copy-btn" data-copy="tree">Copy</button></div>
+          <pre id="code-tree">deepgit/
+├── package.json                 # Extension manifest, commands, menus &amp; settings
+├── esbuild.config.mjs           # Dual bundler: Node ext host + 3 browser webviews
+├── scripts/stage-binary.mjs     # Stages rust/target/*/deepgit-core into bin/
+├── rust/src/
+│   ├── main.rs                  # stdio Content-Length JSON-RPC router
+│   ├── protocol.rs              # Serde camelCase request/response contracts
+│   └── git_engine.rs            # GitEngine trait + GixHybridEngine + lane algorithm
+├── src/
+│   ├── extension.ts             # Activation, repo watchers, command registration
+│   ├── core/                    # rustClient, featureRegistry, virtualDocProvider, autolinks, aiService, prService
+│   ├── views/                   # blameDecorations, codeLensProvider, treeProviders, prHubProvider, panels
+│   └── webviews/                # commit-graph, interactive-rebase, file-history + shared CSS
+└── docs/                        # GitHub Pages single-page docs (index.html) + guides</pre>
+        </div>
+
+        <h3>Engineering Standards &amp; Pre-PR Checklist</h3>
+        <ul>
+          <li><strong>Zero-Tax Rule:</strong> New optional features must register through <code>FeatureRegistry</code> so disabled modules create zero timers, file watchers, or background processes.</li>
+          <li><strong>Rust Migration Path:</strong> Implement new Git reads inside the <code>GitEngine</code> trait in <code>rust/src/git_engine.rs</code> using <code>gix</code> crates whenever available, keeping CLI fallbacks isolated and testable.</li>
+          <li><strong>Webview Security:</strong> Enforce strict CSP with per-render nonces, escape all user/commit strings before HTML interpolation, and rely exclusively on <code>--vscode-*</code> CSS variables.</li>
+          <li><strong>Mandatory Verification Before PR:</strong>
+            <code>npm run typecheck</code>, <code>npm run build</code>, <code>cargo test --manifest-path rust/Cargo.toml</code> (zero compiler warnings), and <code>npm run package:vsix</code>.</li>
+          <li><strong>Security &amp; Secrets:</strong> Never write API keys or tokens to <code>settings.json</code> or workspace files; use <code>vscode.SecretStorage</code> or <code>vscode.authentication</code> exclusively.</li>
+        </ul>
+      </section>
+
+      <!-- LICENSING -->
+      <section id="licensing">
+        <h2>15. Licensing, Dependencies &amp; Clean-Room IP Statement</h2>
+        <div class="callout callout-green">
+          <strong>Clean-Room Open-Source Guarantee:</strong> DeepGit is written 100% from scratch under the <strong>MIT License</strong>. It contains zero proprietary code, zero <code>LICENSE.plus</code> exclusions, and zero GitKraken/GitLens trademarked assets.
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Component</th><th>Version</th><th>License</th><th>Role</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>deepgit</code> &amp; <code>deepgit-core</code></td><td><code>0.2.0</code></td><td>MIT</td><td>Extension host, Canvas webviews &amp; Rust sidecar</td></tr>
+              <tr><td><code>gix</code> (gitoxide)</td><td><code>0.91.0</code></td><td>MIT OR Apache-2.0</td><td>Pure-Rust Git discovery, blame &amp; object layer</td></tr>
+              <tr><td><code>serde</code> &amp; <code>serde_json</code></td><td><code>1.0</code></td><td>MIT OR Apache-2.0</td><td>Typed JSON-RPC serialization</td></tr>
+              <tr><td><code>esbuild</code></td><td><code>0.24.0</code></td><td>MIT</td><td>Extension &amp; browser bundle compiler (dev)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-wrap">
+          <div class="code-header"><span>MIT License (Full Text)</span><button class="copy-btn" data-copy="mit">Copy</button></div>
+          <pre id="code-mit">MIT License
+
+Copyright (c) 2026 DeepGit Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // Theme toggle
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('themeToggle');
+      themeBtn.addEventListener('click', () => {
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+      });
+
+      // Interactive architecture node inspector
+      const detailsMap = {
+        'graph-ui': '<strong>Canvas Commit Graph</strong> (<code>src/webviews/commit-graph/graphCanvas.ts</code>): High-DPI Canvas virtualizer painting only visible rows + Bezier merge edges, WIP working-tree row, Ctrl+Click 2-commit diff, right-click Git actions, and Focus/Author/-S filters.',
+        'rebase-ui': '<strong>Interactive Rebase Editor</strong> (<code>src/webviews/interactive-rebase/index.ts</code>): CustomTextEditorProvider on <code>**/git-rebase-todo</code> with Canvas squash/fixup spine, drag/drop rows, inline reword input, and live Conflicted Files + AI Suggest drawer.',
+        'history-ui': '<strong>Visual File &amp; Line History</strong> (<code>src/webviews/file-history/index.ts</code>): Canvas +add/-del churn bar chart for file/folder history plus <code>git log -L</code> line evolution cards with Diff, vs Workspace, and Open at Revision actions.',
+        'ts-views': '<strong>VS Code Native Surfaces</strong> (<code>src/views/</code>): Cached inline blame, 6-bucket Gutter Heatmap, CodeLens, Rich Autolink Hovers, <code>deepgit-rev://</code> virtual documents, and Activity Bar TreeViews guarded by <code>FeatureRegistry</code>.',
+        'ai-pr': '<strong>Subscription + BYOK AI &amp; PR Hub</strong> (<code>src/core/aiService.ts</code>, <code>prService.ts</code>): Connects IDE Copilot (<code>vscode.lm</code>), GitHub Models, Claude/Gemini/Codex CLIs, local Ollama, or SecretStorage BYOK keys + direct GitHub/GitLab PRs.',
+        'rpc-client': '<strong>RustSidecarClient</strong> (<code>src/core/rustClient.ts</code>): Resolves <code>bin/deepgit-core(.exe)</code> or target builds, spawns persistent stdio process, frames JSON-RPC messages, and logs diagnostics to the DeepGit OutputChannel.',
+        'rust-rpc': '<strong>JSON-RPC Router &amp; Lane Engine</strong> (<code>rust/src/main.rs</code>, <code>protocol.rs</code>): Dispatches 39 typed commands and computes deterministic Commit Graph lane/edge coordinates in Rust.',
+        'rust-gix': '<strong>Pure-Rust gitoxide (gix 0.91)</strong> (<code>rust/src/git_engine.rs</code>): Discovers repositories, runs multi-threaded <code>blame_file</code> on clean files, and checks <code>commit-graph</code> index health.',
+        'rust-cli': '<strong>Git CLI Fallback &amp; Write Ops</strong> (<code>rust/src/git_engine.rs</code>): Executes working-tree blame, <code>merge-tree --write-tree</code>, <code>log -L</code>, worktrees, reflog, stashes, and patch operations respecting user hooks.'
+      };
+      const archDetail = document.getElementById('archDetail');
+      document.querySelectorAll('.svg-node').forEach((node) => {
+        node.addEventListener('click', () => {
+          const key = node.getAttribute('data-node');
+          if (key && detailsMap[key]) archDetail.innerHTML = detailsMap[key];
+        });
+      });
+
+      // Live search across reference tables
+      const searchInput = document.getElementById('docSearch');
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        document.querySelectorAll('.searchable-table tbody tr').forEach((tr) => {
+          tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+        });
+      });
+
+      // Copy buttons
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = 'code-' + btn.getAttribute('data-copy');
+          const el = document.getElementById(id);
+          if (!el) return;
+          try {
+            await navigator.clipboard.writeText(el.textContent || '');
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch (_) {
+            // Clipboard unavailable in restricted context
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

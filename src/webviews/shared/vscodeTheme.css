@@ -1,0 +1,229 @@
+:root {
+  --dg-bg: var(--vscode-editor-background, #1e1e1e);
+  --dg-surface: var(--vscode-sideBar-background, #252526);
+  --dg-elevated: var(--vscode-editorWidget-background, #2d2d30);
+  --dg-border: var(--vscode-panel-border, #3c3c3c);
+  --dg-fg: var(--vscode-editor-foreground, #cccccc);
+  --dg-muted: var(--vscode-descriptionForeground, #8c8c8c);
+  --dg-accent: var(--vscode-button-background, #0e639c);
+  --dg-accent-fg: var(--vscode-button-foreground, #ffffff);
+  --dg-accent-hover: var(--vscode-button-hoverBackground, #1177bb);
+  --dg-hover: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.06));
+  --dg-selected: var(--vscode-list-activeSelectionBackground, #094771);
+  --dg-input-bg: var(--vscode-input-background, #3c3c3c);
+  --dg-input-fg: var(--vscode-input-foreground, #cccccc);
+  --dg-font: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --dg-mono: var(--vscode-editor-font-family, Consolas, "Courier New", monospace);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--dg-bg);
+  color: var(--dg-fg);
+  font-family: var(--dg-font);
+  font-size: 12px;
+}
+
+.dg-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+}
+
+.dg-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--dg-surface);
+  border-bottom: 1px solid var(--dg-border);
+  flex-shrink: 0;
+}
+
+.dg-brand {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  margin-right: 4px;
+}
+
+.dg-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: var(--dg-elevated);
+  border: 1px solid var(--dg-border);
+  color: var(--dg-muted);
+}
+
+.dg-input,
+.dg-select {
+  background: var(--dg-input-bg);
+  color: var(--dg-input-fg);
+  border: 1px solid var(--dg-border);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  outline: none;
+}
+
+.dg-input:focus,
+.dg-select:focus {
+  border-color: var(--dg-accent);
+}
+
+.dg-btn {
+  background: var(--dg-elevated);
+  color: var(--dg-fg);
+  border: 1px solid var(--dg-border);
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dg-btn:hover {
+  background: var(--dg-hover);
+}
+
+.dg-btn-primary {
+  background: var(--dg-accent);
+  color: var(--dg-accent-fg);
+  border-color: transparent;
+}
+
+.dg-btn-primary:hover {
+  background: var(--dg-accent-hover);
+}
+
+.dg-spacer {
+  flex: 1;
+}
+
+.dg-notice {
+  padding: 6px 12px;
+  background: rgba(14, 99, 156, 0.16);
+  border-bottom: 1px solid var(--dg-border);
+  font-size: 11px;
+  color: var(--dg-fg);
+}
+
+.dg-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dg-workspace.layout-bottom {
+  flex-direction: column;
+}
+
+.dg-rail {
+  width: 220px;
+  background: var(--dg-surface);
+  border-right: 1px solid var(--dg-border);
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 8px;
+}
+
+.dg-rail.collapsed {
+  display: none;
+}
+
+.dg-rail-section {
+  margin-bottom: 12px;
+}
+
+.dg-rail-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--dg-muted);
+  margin: 4px 4px 6px;
+}
+
+.dg-rail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dg-rail-item:hover {
+  background: var(--dg-hover);
+}
+
+.dg-rail-item.active {
+  background: var(--dg-selected);
+}
+
+.dg-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.dg-inspector {
+  width: 340px;
+  background: var(--dg-surface);
+  border-left: 1px solid var(--dg-border);
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 12px;
+}
+
+.dg-workspace.layout-bottom .dg-inspector {
+  width: 100%;
+  height: 230px;
+  border-left: none;
+  border-top: 1px solid var(--dg-border);
+}
+
+.dg-mono {
+  font-family: var(--dg-mono);
+}
+
+.dg-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.dg-file-row:hover {
+  background: var(--dg-hover);
+}
+
+.dg-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  text-transform: uppercase;
+}

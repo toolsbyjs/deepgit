@@ -1,0 +1,362 @@
+{
+  "name": "deepgit",
+  "displayName": "DeepGit",
+  "description": "Free, open-source, Rust-powered Git visualization, archaeology, Canvas Commit Graph, Interactive Rebase, Subscription + BYOK AI, and direct PR workflows for VS Code.",
+  "version": "0.2.0",
+  "publisher": "deepgit",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/toolsbyjs/deepgit.git"
+  },
+  "homepage": "https://github.com/toolsbyjs/deepgit#readme",
+  "bugs": {
+    "url": "https://github.com/toolsbyjs/deepgit/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "git",
+    "commit graph",
+    "interactive rebase",
+    "blame",
+    "heatmap",
+    "worktrees",
+    "reflog",
+    "rust",
+    "gitoxide"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "deepgit",
+          "title": "DeepGit",
+          "icon": "$(git-branch)"
+        }
+      ]
+    },
+    "views": {
+      "deepgit": [
+        {
+          "id": "deepgit.homeView",
+          "name": "Overview",
+          "when": "config.deepgit.features.homeView"
+        },
+        {
+          "id": "deepgit.branchesView",
+          "name": "Branches & Worktrees"
+        },
+        {
+          "id": "deepgit.prView",
+          "name": "Pull Requests",
+          "when": "config.deepgit.features.prHub"
+        },
+        {
+          "id": "deepgit.historyView",
+          "name": "File & Line History"
+        },
+        {
+          "id": "deepgit.reflogView",
+          "name": "Reflog & Stashes",
+          "when": "config.deepgit.features.reflog"
+        }
+      ]
+    },
+    "customEditors": [
+      {
+        "viewType": "deepgit.interactiveRebase",
+        "displayName": "DeepGit Interactive Rebase Editor",
+        "selector": [
+          {
+            "filenamePattern": "**/git-rebase-todo"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "deepgit.openCommitGraph",
+        "title": "DeepGit: Open Commit Graph",
+        "icon": "$(git-commit)"
+      },
+      {
+        "command": "deepgit.openVisualFileHistory",
+        "title": "DeepGit: View File History",
+        "icon": "$(graph-line)"
+      },
+      {
+        "command": "deepgit.viewLineHistory",
+        "title": "DeepGit: View Line History",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "deepgit.viewFolderHistory",
+        "title": "DeepGit: View Folder History",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "deepgit.openInteractiveRebasePreview",
+        "title": "DeepGit: Open Interactive Rebase Layout Preview",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "deepgit.toggleInlineBlame",
+        "title": "DeepGit: Toggle Inline Blame"
+      },
+      {
+        "command": "deepgit.toggleGutterHeatmap",
+        "title": "DeepGit: Toggle Gutter Heatmap"
+      },
+      {
+        "command": "deepgit.toggleCodeLens",
+        "title": "DeepGit: Toggle Authorship CodeLens"
+      },
+      {
+        "command": "deepgit.configureAI",
+        "title": "DeepGit: Configure AI & Subscription",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "deepgit.aiGenerateCommitMessage",
+        "title": "DeepGit: Generate Commit Message (AI)",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "deepgit.checkMergeConflicts",
+        "title": "DeepGit: Check Branch Conflicts (merge-tree)"
+      },
+      {
+        "command": "deepgit.createWorktree",
+        "title": "DeepGit: Create Worktree",
+        "icon": "$(add)"
+      },
+      {
+        "command": "deepgit.openWorktree",
+        "title": "DeepGit: Open Worktree in New Window"
+      },
+      {
+        "command": "deepgit.removeWorktree",
+        "title": "DeepGit: Remove Worktree"
+      },
+      {
+        "command": "deepgit.recoverReflogCommit",
+        "title": "DeepGit: Recover Commit to New Branch"
+      },
+      {
+        "command": "deepgit.applyPatchFromClipboard",
+        "title": "DeepGit: Apply Patch from Clipboard"
+      },
+      {
+        "command": "deepgit.connectGitHubAuth",
+        "title": "DeepGit: Connect GitHub Account"
+      },
+      {
+        "command": "deepgit.connectGitLabAuth",
+        "title": "DeepGit: Connect GitLab Token"
+      },
+      {
+        "command": "deepgit.checkoutPrWorktree",
+        "title": "DeepGit: Open PR in Worktree"
+      },
+      {
+        "command": "deepgit.openCommitFileDiff",
+        "title": "DeepGit: Open Commit File Diff"
+      },
+      {
+        "command": "deepgit.refreshViews",
+        "title": "DeepGit: Refresh All Views",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "deepgit.openCommitGraph",
+          "when": "view =~ /^deepgit\\./",
+          "group": "navigation"
+        },
+        {
+          "command": "deepgit.createWorktree",
+          "when": "view == deepgit.branchesView",
+          "group": "navigation"
+        },
+        {
+          "command": "deepgit.refreshViews",
+          "when": "view =~ /^deepgit\\./",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "deepgit.openWorktree",
+          "when": "view == deepgit.branchesView && viewItem == worktreeItem",
+          "group": "inline"
+        },
+        {
+          "command": "deepgit.removeWorktree",
+          "when": "view == deepgit.branchesView && viewItem == worktreeItem"
+        },
+        {
+          "command": "deepgit.recoverReflogCommit",
+          "when": "view == deepgit.reflogView && viewItem == reflogItem",
+          "group": "inline"
+        },
+        {
+          "command": "deepgit.checkoutPrWorktree",
+          "when": "view == deepgit.prView && viewItem == pullRequest",
+          "group": "inline"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "deepgit.aiGenerateCommitMessage",
+          "group": "navigation"
+        },
+        {
+          "command": "deepgit.openCommitGraph",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "deepgit.openVisualFileHistory",
+          "group": "9_deepgit@1"
+        },
+        {
+          "command": "deepgit.viewLineHistory",
+          "group": "9_deepgit@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "deepgit.openVisualFileHistory",
+          "when": "!explorerResourceIsFolder",
+          "group": "9_deepgit@1"
+        },
+        {
+          "command": "deepgit.viewFolderHistory",
+          "when": "explorerResourceIsFolder",
+          "group": "9_deepgit@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "DeepGit",
+      "properties": {
+        "deepgit.features.inlineBlame": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable lightweight inline blame annotations for the active line."
+        },
+        "deepgit.features.gutterHeatmap": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable age-based gutter heatmap decorations."
+        },
+        "deepgit.features.codeLens": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable authorship CodeLens hints above functions and classes."
+        },
+        "deepgit.features.homeView": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the DeepGit Overview sidebar view."
+        },
+        "deepgit.features.prHub": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the direct GitHub/GitLab Pull Requests sidebar view."
+        },
+        "deepgit.features.reflog": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the Reflog & Stashes recovery sidebar view."
+        },
+        "deepgit.features.commitGraph": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the Canvas Commit Graph panel."
+        },
+        "deepgit.features.interactiveRebase": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the visual Interactive Rebase editor for git-rebase-todo."
+        },
+        "deepgit.features.aiProvider": {
+          "type": "string",
+          "enum": [
+            "disabled",
+            "vscode-lm",
+            "github-models",
+            "claude-cli",
+            "gemini-cli",
+            "codex-cli",
+            "custom-cli",
+            "ollama",
+            "openai",
+            "gemini",
+            "anthropic",
+            "custom-openai"
+          ],
+          "default": "disabled",
+          "description": "Choose a connected AI subscription (vscode-lm, github-models, claude-cli, gemini-cli, codex-cli), local Ollama, or BYOK API key provider."
+        },
+        "deepgit.ai.model": {
+          "type": "string",
+          "default": "",
+          "description": "Optional model override for the selected AI provider."
+        },
+        "deepgit.ai.endpoint": {
+          "type": "string",
+          "default": "http://127.0.0.1:11434",
+          "description": "Base URL for Ollama or custom OpenAI-compatible endpoints."
+        },
+        "deepgit.ai.customCliCommand": {
+          "type": "string",
+          "default": "",
+          "description": "Custom CLI command invoked when aiProvider is set to custom-cli."
+        },
+        "deepgit.autolinks": {
+          "type": "array",
+          "default": [],
+          "description": "Custom issue autolink rules, e.g. [{\"prefix\": \"JIRA-\", \"url\": \"https://jira.example.com/browse/JIRA-<num>\"}]."
+        },
+        "deepgit.rustCorePath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional custom path to the deepgit-core binary."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "build:rust": "cargo build --manifest-path rust/Cargo.toml && node scripts/stage-binary.mjs",
+    "build:rust:release": "cargo build --release --manifest-path rust/Cargo.toml && node scripts/stage-binary.mjs --release",
+    "build:all": "npm run build && npm run build:rust",
+    "build:release": "npm run build && npm run build:rust:release",
+    "vscode:prepublish": "npm run typecheck && npm run build:release",
+    "package:vsix": "npx @vscode/vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0"
+  }
+}

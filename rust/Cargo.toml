@@ -1,0 +1,11 @@
+[package]
+name = "deepgit-core"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+description = "Native Rust JSON-RPC sidecar backend for the DeepGit VS Code extension."
+
+[dependencies]
+gix = { version = "0.91.0", default-features = false, features = ["basic", "blame", "merge", "sha1"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
