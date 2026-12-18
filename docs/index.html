@@ -374,6 +374,9 @@
     <main class="content">
       <!-- HERO / OVERVIEW -->
       <section id="overview">
+        <div style="margin-bottom:18px;border-radius:14px;overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow);">
+          <img src="images/banner.svg" alt="DeepGit Hero Banner" style="width:100%;display:block;" />
+        </div>
         <div class="hero">
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <span class="badge badge-cyan">Rust + gitoxide (gix 0.91)</span>
@@ -409,6 +412,17 @@
           <div class="card">
             <div class="stat-num">0</div>
             <div class="stat-label">Accounts, Telemetry Hooks, or Repo Paywalls</div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:20px;">
+          <div class="card" style="padding:12px;">
+            <img src="images/commit-graph.jpg" alt="DeepGit Canvas Commit Graph in VS Code" style="width:100%;border-radius:8px;display:block;border:1px solid var(--border);" />
+            <div style="margin-top:10px;font-size:13px;"><strong>60 FPS Canvas Commit Graph</strong> — WIP row, <code>Ctrl+Click</code> 2-commit compare, right-click actions &amp; AI Explain.</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <img src="images/rebase-and-history.jpg" alt="DeepGit Interactive Rebase and Visual File History" style="width:100%;border-radius:8px;display:block;border:1px solid var(--border);" />
+            <div style="margin-top:10px;font-size:13px;"><strong>Interactive Rebase &amp; Visual History</strong> — Canvas topology spine, live conflict drawer &amp; code churn charts.</div>
           </div>
         </div>
       </section>
@@ -598,69 +612,37 @@
         </div>
       </section>
 
-      <!-- INTERACTIVE INFOGRAPHIC 3: VISUAL TOPOLOGY -->
+      <!-- INTERACTIVE INFOGRAPHIC 3: LIVE CANVAS PLAYGROUND -->
       <section id="visual-tour">
-        <h2>3. Canvas Commit Graph &amp; Rebase Topology Visual</h2>
+        <h2>3. Interactive Canvas Playground (Graph &amp; Rebase Simulator)</h2>
         <p>
-          DeepGit pre-computes lane geometry in Rust (<code>compute_graph_lanes</code>) so the browser Canvas renders only visible rows at 60 FPS. In the Interactive Rebase editor, a companion Canvas spine visualizes <code>squash</code> and <code>fixup</code> folding curves directly beside drag-and-drop rows.
+          Try DeepGit's Canvas rendering directly in your browser: <strong>click</strong> any commit node to inspect details, <strong>Ctrl+Click / Cmd+Click</strong> two commits to simulate a 2-commit diff, or change actions in the <strong>Interactive Rebase Simulator</strong> to watch the Canvas topology spine and serialized <code>git-rebase-todo</code> update live.
         </p>
 
         <div class="grid-2">
           <div class="infographic">
-            <h3 style="margin-top:0;">Commit Graph Lane Model</h3>
-            <svg viewBox="0 0 420 190" width="100%" role="img" aria-label="Commit Graph Canvas Lane Diagram">
-              <!-- WIP row -->
-              <line x1="34" y1="24" x2="34" y2="54" stroke="#fbbf24" stroke-width="2" stroke-dasharray="3 3"/>
-              <circle cx="34" cy="24" r="6" fill="#0b0f17" stroke="#fbbf24" stroke-width="2" stroke-dasharray="2 2"/>
-              <rect x="92" y="13" width="38" height="20" rx="4" fill="rgba(251,191,36,0.18)" stroke="#fbbf24"/>
-              <text x="101" y="27" fill="#fbbf24" font-size="10" font-weight="700">WIP</text>
-              <text x="138" y="27" fill="#fbbf24" font-size="12" font-weight="600">Uncommitted Changes (2 files)</text>
-
-              <!-- Edges -->
-              <line x1="34" y1="54" x2="34" y2="162" stroke="#38bdf8" stroke-width="2"/>
-              <path d="M 34 54 C 34 72, 54 72, 54 90 L 54 126 C 54 144, 34 144, 34 162" fill="none" stroke="#c084fc" stroke-width="2"/>
-              <path d="M 34 54 C 34 80, 74 80, 74 126 C 74 146, 34 146, 34 162" fill="none" stroke="#34d399" stroke-width="2"/>
-
-              <!-- Nodes -->
-              <circle cx="34" cy="54" r="8" fill="none" stroke="#38bdf8" stroke-width="1.5"/>
-              <circle cx="34" cy="54" r="5" fill="#38bdf8"/>
-              <rect x="92" y="43" width="84" height="20" rx="4" fill="rgba(56,189,248,0.2)" stroke="#38bdf8"/>
-              <text x="99" y="57" fill="#e5ecf6" font-size="10" font-weight="700">HEAD -&gt; main</text>
-              <text x="184" y="57" fill="#e5ecf6" font-size="12">Merge feat/canvas-graph</text>
-
-              <circle cx="54" cy="90" r="4.5" fill="#c084fc"/>
-              <text x="92" y="94" fill="#e5ecf6" font-size="12">feat(graph): 60 FPS Canvas DAG</text>
-
-              <circle cx="74" cy="126" r="4.5" fill="#34d399"/>
-              <text x="92" y="130" fill="#e5ecf6" font-size="12">feat(rust): gix blame_file cache</text>
-
-              <circle cx="34" cy="162" r="4.5" fill="#38bdf8"/>
-              <text x="92" y="166" fill="#93a4be" font-size="12">chore: initial DeepGit scaffold</text>
-            </svg>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <h3 style="margin:0;">Interactive Canvas Commit Graph</h3>
+              <label style="font-size:12px;color:var(--muted);cursor:pointer;">
+                <input id="simWipToggle" type="checkbox" checked /> Show WIP Row
+              </label>
+            </div>
+            <canvas id="simGraphCanvas" width="460" height="220" style="width:100%;height:220px;border-radius:8px;border:1px solid var(--border);background:#181d27;cursor:pointer;display:block;"></canvas>
+            <div id="simGraphInspector" class="info-detail">
+              Click a row above or <strong>Ctrl+Click</strong> two commits to compare.
+            </div>
           </div>
 
           <div class="infographic">
-            <h3 style="margin-top:0;">Interactive Rebase Action Topology</h3>
-            <svg viewBox="0 0 420 190" width="100%" role="img" aria-label="Interactive Rebase Topology Diagram">
-              <line x1="28" y1="24" x2="28" y2="164" stroke="rgba(255,255,255,0.2)" stroke-width="2"/>
-              <path d="M 52 94 C 52 74, 28 74, 28 58" fill="none" stroke="#c084fc" stroke-width="2"/>
-              <path d="M 52 130 C 52 94, 28 94, 28 58" fill="none" stroke="#34d399" stroke-width="2"/>
-
-              <circle cx="28" cy="24" r="5.5" fill="#38bdf8"/>
-              <text x="72" y="28" fill="#e5ecf6" font-size="12"><code>pick</code> 9f4c21a — streaming blame cache</text>
-
-              <circle cx="28" cy="58" r="5.5" fill="#fbbf24"/>
-              <text x="72" y="62" fill="#e5ecf6" font-size="12"><code>reword</code> 3b81d04 — inline message edit</text>
-
-              <circle cx="52" cy="94" r="5.5" fill="#c084fc"/>
-              <text x="72" y="98" fill="#e5ecf6" font-size="12"><code>squash</code> 7e10a9c — folds into parent</text>
-
-              <circle cx="52" cy="130" r="5.5" fill="#34d399"/>
-              <text x="72" y="134" fill="#e5ecf6" font-size="12"><code>fixup</code> 1d55e80 — folds, discards msg</text>
-
-              <circle cx="28" cy="164" r="4.5" fill="#0b0f17" stroke="#fb7185" stroke-width="2"/>
-              <text x="72" y="168" fill="#93a4be" font-size="12" text-decoration="line-through"><code>drop</code> 44c9b12 — removed from history</text>
-            </svg>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <h3 style="margin:0;">Interactive Rebase Topology Simulator</h3>
+              <button id="simRebaseReset" class="btn" style="padding:3px 10px;font-size:11px;" type="button">Reset</button>
+            </div>
+            <div style="display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#181d27;">
+              <canvas id="simRebaseCanvas" width="56" height="190" style="width:56px;height:190px;flex-shrink:0;border-right:1px solid var(--border);"></canvas>
+              <div id="simRebaseRows" style="flex:1;min-width:0;"></div>
+            </div>
+            <pre id="simRebaseOutput" style="margin-top:10px;border-radius:8px;border:1px solid var(--border);background:var(--code-bg);padding:10px;font-size:11px;"></pre>
           </div>
         </div>
       </section>
@@ -1050,6 +1032,191 @@ SOFTWARE.</pre>
           }
         });
       });
+
+      // Live Interactive Commit Graph Canvas Simulator
+      const gCanvas = document.getElementById('simGraphCanvas');
+      const gInsp = document.getElementById('simGraphInspector');
+      const wipChk = document.getElementById('simWipToggle');
+      const baseCommits = [
+        { sha: 'a5491e8', lane: 0, color: '#38bdf8', badge: 'HEAD -> main', msg: 'feat(ci): multi-OS VSIX release workflow', files: '.github/workflows/release.yml (+42/-12)' },
+        { sha: '7e10a9c', lane: 1, color: '#c084fc', badge: 'feat/graph', msg: 'feat(graph): Ctrl+Click 2-commit diff', files: 'src/webviews/commit-graph/graphCanvas.ts (+94/-8)' },
+        { sha: '3b81d04', lane: 2, color: '#34d399', badge: 'feat/rust', msg: 'feat(rust): gix 0.91 blame_file cache', files: 'rust/src/git_engine.rs (+128/-20)' },
+        { sha: '2599dbc', lane: 0, color: '#38bdf8', badge: '', msg: 'feat(ai): 12 subscription & BYOK AI modes', files: 'src/core/aiService.ts (+342/-0)' },
+        { sha: '1d55e80', lane: 0, color: '#38bdf8', badge: '0.2.0', msg: 'chore: initial DeepGit v0.2.0 scaffold', files: 'package.json, rust/Cargo.toml (+220/-0)' }
+      ];
+      let selA = 1;
+      let selB = -1;
+
+      function getSimRows() {
+        return wipChk.checked
+          ? [{ sha: 'WIP', lane: 0, color: '#fbbf24', badge: 'WIP', msg: 'Uncommitted Changes (2 files)', files: 'README.md, docs/index.html' }, ...baseCommits]
+          : baseCommits;
+      }
+
+      function drawSimGraph() {
+        const rows = getSimRows();
+        const dpr = window.devicePixelRatio || 1;
+        const w = gCanvas.clientWidth || 460;
+        const h = 220;
+        gCanvas.width = w * dpr;
+        gCanvas.height = h * dpr;
+        const ctx = gCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const rowH = Math.floor(h / rows.length);
+        rows.forEach((r, i) => {
+          const y = i * rowH;
+          if (i === selA) {
+            ctx.fillStyle = 'rgba(56,189,248,0.18)';
+            ctx.fillRect(0, y, w, rowH);
+          } else if (i === selB) {
+            ctx.fillStyle = 'rgba(192,132,252,0.22)';
+            ctx.fillRect(0, y, w, rowH);
+          }
+        });
+
+        const off = wipChk.checked ? 1 : 0;
+        const cy = (idx) => idx * rowH + rowH / 2;
+        const cx = (lane) => 24 + lane * 20;
+
+        if (wipChk.checked) {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cx(0), cy(0)); ctx.lineTo(cx(0), cy(1)); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.beginPath(); ctx.moveTo(cx(0), cy(off)); ctx.lineTo(cx(0), cy(rows.length - 1)); ctx.stroke();
+
+        ctx.strokeStyle = '#c084fc';
+        ctx.beginPath(); ctx.moveTo(cx(0), cy(off)); ctx.bezierCurveTo(cx(0), cy(off)+14, cx(1), cy(off+1)-14, cx(1), cy(off+1)); ctx.lineTo(cx(1), cy(off+3)-10); ctx.bezierCurveTo(cx(1), cy(off+3), cx(0), cy(off+3)-10, cx(0), cy(off+3)); ctx.stroke();
+
+        ctx.strokeStyle = '#34d399';
+        ctx.beginPath(); ctx.moveTo(cx(0), cy(off)); ctx.bezierCurveTo(cx(0), cy(off)+22, cx(2), cy(off+2)-22, cx(2), cy(off+2)); ctx.lineTo(cx(2), cy(off+3)-12); ctx.bezierCurveTo(cx(2), cy(off+3), cx(0), cy(off+3)-12, cx(0), cy(off+3)); ctx.stroke();
+
+        rows.forEach((r, i) => {
+          const x = cx(r.lane), y = cy(i);
+          ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = r.sha === 'WIP' ? '#181d27' : r.color;
+          ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = r.color; ctx.stroke();
+
+          ctx.font = '600 11.5px -apple-system, Segoe UI, sans-serif';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = r.sha === 'WIP' ? '#fbbf24' : '#e5ecf6';
+          const label = (r.badge ? `[${r.badge}] ` : '') + r.msg;
+          ctx.fillText(label.slice(0, 46), 88, y);
+          ctx.fillStyle = '#93a4be';
+          ctx.font = '11px monospace';
+          ctx.fillText(r.sha, w - 62, y);
+        });
+      }
+
+      function updateSimInspector() {
+        const rows = getSimRows();
+        const a = rows[selA] || rows[0];
+        if (selB >= 0 && rows[selB]) {
+          const b = rows[selB];
+          gInsp.innerHTML = `<strong>2-Commit Compare:</strong> <code>${b.sha}..${a.sha}</code><br/>Comparing <em>${b.msg}</em> vs <em>${a.msg}</em> — <code>git merge-tree</code> check: <span class="pill-yes">Clean (0 conflicts)</span>`;
+        } else {
+          gInsp.innerHTML = `<strong>${a.sha}</strong> · ${a.msg}<br/>Changed: <code>${a.files}</code>`;
+        }
+      }
+
+      gCanvas.addEventListener('click', (e) => {
+        const rows = getSimRows();
+        const rect = gCanvas.getBoundingClientRect();
+        const rowH = 220 / rows.length;
+        const idx = Math.max(0, Math.min(rows.length - 1, Math.floor((e.clientY - rect.top) / rowH)));
+        if ((e.ctrlKey || e.metaKey) && idx !== selA) {
+          selB = idx;
+        } else {
+          selA = idx;
+          selB = -1;
+        }
+        drawSimGraph();
+        updateSimInspector();
+      });
+      wipChk.addEventListener('change', () => { selA = 0; selB = -1; drawSimGraph(); updateSimInspector(); });
+      window.addEventListener('resize', drawSimGraph);
+      drawSimGraph();
+      updateSimInspector();
+
+      // Live Interactive Rebase Simulator
+      const rCanvas = document.getElementById('simRebaseCanvas');
+      const rRowsEl = document.getElementById('simRebaseRows');
+      const rOutEl = document.getElementById('simRebaseOutput');
+      const initialRebase = [
+        { action: 'pick', sha: '9f4c21a', msg: 'feat(rust): gix blame cache' },
+        { action: 'reword', sha: '3b81d04', msg: 'feat(graph): Bezier lanes' },
+        { action: 'squash', sha: '7e10a9c', msg: 'wip: lane palette tweak' },
+        { action: 'fixup', sha: '1d55e80', msg: 'fix: clamp scroll offset' },
+        { action: 'drop', sha: '44c9b12', msg: 'chore: temp debug logs' }
+      ];
+      let rebaseData = initialRebase.map((x) => ({ ...x }));
+      const actColors = { pick: '#38bdf8', reword: '#fbbf24', edit: '#ce9178', squash: '#c084fc', fixup: '#34d399', drop: '#fb7185' };
+
+      function renderSimRebase() {
+        const rowH = 38;
+        rRowsEl.innerHTML = '';
+        rebaseData.forEach((item) => {
+          const row = document.createElement('div');
+          row.style.cssText = `height:${rowH}px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid #26324a;font-size:12px;`;
+          const sel = document.createElement('select');
+          sel.style.cssText = `background:#111827;color:#e5ecf6;border:1px solid ${actColors[item.action]};border-radius:4px;padding:2px 4px;font-size:11px;`;
+          ['pick', 'reword', 'edit', 'squash', 'fixup', 'drop'].forEach((a) => {
+            const opt = document.createElement('option');
+            opt.value = a; opt.textContent = a;
+            if (a === item.action) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          sel.addEventListener('change', () => { item.action = sel.value; renderSimRebase(); });
+          const sha = document.createElement('span');
+          sha.style.cssText = 'font-family:monospace;color:#93a4be;font-size:11px;';
+          sha.textContent = item.sha;
+          const msg = document.createElement('span');
+          msg.style.cssText = `flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${item.action === 'drop' ? 'text-decoration:line-through;opacity:0.45;' : 'color:#e5ecf6;'}`;
+          msg.textContent = item.msg;
+          row.append(sel, sha, msg);
+          rRowsEl.appendChild(row);
+        });
+
+        const dpr = window.devicePixelRatio || 1;
+        rCanvas.width = 56 * dpr; rCanvas.height = 190 * dpr;
+        const ctx = rCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, 56, 190);
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(20, rowH / 2); ctx.lineTo(20, (rebaseData.length - 1) * rowH + rowH / 2); ctx.stroke();
+
+        let keepIdx = -1;
+        rebaseData.forEach((it, idx) => {
+          const cy = idx * rowH + rowH / 2;
+          const fold = it.action === 'squash' || it.action === 'fixup';
+          const x = fold ? 38 : 20;
+          if (fold && keepIdx >= 0) {
+            const ty = keepIdx * rowH + rowH / 2;
+            ctx.strokeStyle = actColors[it.action]; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x, cy); ctx.bezierCurveTo(x, (cy + ty) / 2, 20, (cy + ty) / 2, 20, ty); ctx.stroke();
+          } else if (it.action !== 'drop') {
+            keepIdx = idx;
+          }
+          ctx.beginPath(); ctx.arc(x, cy, it.action === 'drop' ? 4 : 5, 0, Math.PI * 2);
+          ctx.fillStyle = it.action === 'drop' ? '#181d27' : actColors[it.action];
+          ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = actColors[it.action]; ctx.stroke();
+        });
+
+        rOutEl.textContent = rebaseData.map((r) => `${r.action} ${r.sha} ${r.msg}`).join('\n');
+      }
+
+      document.getElementById('simRebaseReset').addEventListener('click', () => {
+        rebaseData = initialRebase.map((x) => ({ ...x }));
+        renderSimRebase();
+      });
+      renderSimRebase();
     })();
   </script>
 </body>

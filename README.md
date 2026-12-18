@@ -1,10 +1,33 @@
+<div align="center">
+
+<img src="resources/banner.png" alt="DeepGit Hero Banner" width="100%" />
+
 # DeepGit
 
-**Free, open-source, Rust-powered Git intelligence, 60 FPS Canvas Commit Graph, Visual File & Line History, Interactive Rebase, and Subscription + BYOK AI for Visual Studio Code.**
+**Free, open-source, Rust-powered Git intelligence, 60 FPS Canvas Commit Graph, Visual File & Line History, Interactive Rebase, and Subscription + BYOK AI for VS Code.**
 
-*Zero private-repo paywalls · Zero accounts · Zero telemetry · MIT Licensed*
+[![License: MIT](https://img.shields.io/badge/License-MIT-34d399.svg)](LICENSE)
+[![Rust Engine](https://img.shields.io/badge/Rust-gitoxide%20gix%200.91-38bdf8.svg)](https://github.com/toolsbyjs/deepgit)
+[![Interactive Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-c084fc.svg)](https://toolsbyjs.github.io/deepgit/)
+[![Releases](https://img.shields.io/badge/Releases-Download%20VSIX-fbbf24.svg)](https://github.com/toolsbyjs/deepgit/releases)
 
-**Documentation Website:** [https://toolsbyjs.github.io/deepgit/](https://toolsbyjs.github.io/deepgit/) · **Repository:** [https://github.com/toolsbyjs/deepgit](https://github.com/toolsbyjs/deepgit)
+**[Interactive Website & Live Playground](https://toolsbyjs.github.io/deepgit/)** · **[Download `.vsix` Releases](https://github.com/toolsbyjs/deepgit/releases)** · **[Architecture](https://toolsbyjs.github.io/deepgit/#architecture)** · **[Contributing](#contributing)**
+
+</div>
+
+---
+
+## Visual Showcase
+
+### 60 FPS Canvas Commit Graph, `WIP` Row & AI Commit Inspector
+> Click commits to inspect diffs, **`Ctrl+Click` / `Cmd+Click`** any two commits to compare with non-destructive `git merge-tree` conflict detection, or right-click any row for Checkout, Branch, Tag, Merge, Rebase, Cherry-Pick, Revert, Reset, Copy Patch, and AI Explain.
+
+[![DeepGit Canvas Commit Graph Showcase](resources/commit-graph.jpg)](https://toolsbyjs.github.io/deepgit/#visual-tour)
+
+### Visual Interactive Rebase Editor & File / Line History (`git log -L`)
+> Drag-and-drop `git-rebase-todo` with a synchronized Canvas `squash`/`fixup` topology rail and live **Conflicted Files** drawer alongside **Visual File & Line History** churn charts.
+
+[![DeepGit Interactive Rebase & Visual File History Showcase](resources/rebase-and-history.jpg)](https://toolsbyjs.github.io/deepgit/#visual-tour)
 
 ---
 
@@ -22,47 +45,89 @@
 
 ---
 
-## Key Features
+## Interactive Architecture (Pan & Zoom)
 
-### 1. Code Archaeology (Blame, Heatmap, CodeLens & Autolinks)
-- **Unified `BlameCacheService`:** Runs pure-Rust `gix::blame_file` once per clean file (with porcelain CLI fallback for dirty working-tree lines), powering all editor annotations from a single snapshot.
-- **Inline Blame & 6-Bucket Gutter Heatmap:** Subtle active-line authorship plus an age-based warm-to-cool gutter indicator (`deepgit.features.gutterHeatmap`).
-- **Authorship CodeLens & Rich Hovers:** Optional function/class contributor summaries (`deepgit.features.codeLens`), autolinked `#123` / custom `deepgit.autolinks` prefixes, and one-click `deepgit-rev://` virtual diffs.
+```mermaid
+flowchart LR
+    subgraph Webviews["HTML5 Canvas Webviews (Browser)"]
+        CG["Canvas Commit Graph<br/>(60 FPS DAG, WIP Row, 2-Commit Diff)"]
+        RB["Interactive Rebase Editor<br/>(Topology Rail + Conflicted Files)"]
+        FH["Visual File & Line History<br/>(Churn Chart + git log -L)"]
+    end
 
-### 2. 60 FPS Canvas Commit Graph & Compare
-- **High-DPI Virtualized Canvas:** Rust (`compute_graph_lanes`) computes topological DAG lanes and Bezier edges; the browser Canvas paints only visible rows.
-- **`WIP` Uncommitted Changes Row:** Inspect staged, modified, and untracked files at the top of the graph with click-to-diff vs. `HEAD` and right-click Stash / Clean / Discard actions.
-- **`Ctrl+Click` / `Cmd+Click` Two-Commit Diff:** Compare any two commits (or branches) with non-destructive `git merge-tree --write-tree` conflict detection.
-- **Full Context Menu & Graph Controls:** Checkout, Create Branch/Tag, Merge, Rebase, Cherry-Pick, Revert, Reset (`soft`/`mixed`/`hard`), Copy SHA/Message/Patch, Fetch & Prune, Hide Merges, Remotes toggle, Load More pagination, and Repo Health optimization (`commit-graph write` + `git gc --auto`).
+    subgraph TS["Thin VS Code TS Host (~15%)"]
+        UI["Decorations, CodeLens, Hovers,<br/>TreeViews, deepgit-rev:// VFS"]
+        AI["Subscription + BYOK AI & PR Hub<br/>(vscode.lm, GitHub OAuth, CLIs, SecretStorage)"]
+        RPC["RustSidecarClient<br/>(Content-Length stdio IPC)"]
+    end
 
-### 3. Visual File, Line (`-L`) & Folder History
-- Right-click any file or folder in Explorer—or select lines in any editor—to open **DeepGit: View File History**, **View Line History**, or **View Folder History** with a Canvas churn chart, author/subject filters, **Diff vs Parent**, **Diff vs Workspace**, and **Open at Revision**.
+    subgraph Rust["Native Rust Sidecar (~85%): deepgit-core"]
+        Router["JSON-RPC Router (39 Methods)<br/>+ compute_graph_lanes()"]
+        Gix["gitoxide (gix 0.91)<br/>blame_file, discover, commit-graph"]
+        CLI["Git CLI Fallback & Write Ops<br/>merge-tree, log -L, worktrees, rebase"]
+    end
 
-### 4. Interactive Rebase, Worktrees, Reflog & PR Hub
-- **Visual Interactive Rebase:** Automatically handles `**/git-rebase-todo` with drag-and-drop / `↑`/`↓` reordering, synchronized Canvas `squash`/`fixup` topology rail, inline `reword` editing, and a live **Conflicted Files** drawer with AI resolution suggestions.
-- **Parallel Worktrees & Reflog Recovery:** Create, open in new window, or remove worktrees, and recover lost reflog commits to a new branch in one click.
-- **Direct Pull Requests & Patches:** Connect GitHub (`vscode.authentication`) or GitLab (`SecretStorage` PAT) with no middleman server, open PRs in dedicated worktrees, and share `.patch` bundles via clipboard.
+    Webviews <--> UI
+    UI --> RPC
+    AI --> RPC
+    RPC <==>|"stdio JSON-RPC"| Router
+    Router --> Gix
+    Gix --> CLI
+```
 
-### 5. Subscription + Local + BYOK AI (Zero Markup)
-Run **DeepGit: Configure AI & Subscription** (`deepgit.configureAI`) to choose from 12 modes:
-- **Existing Subscriptions (Zero API Key):** `vscode-lm` (GitHub Copilot / IDE chat models), `github-models` (GitHub OAuth), `claude-cli`, `gemini-cli`, `codex-cli`, or `custom-cli`.
-- **Offline Local:** `ollama` (`http://127.0.0.1:11434`).
-- **BYOK API Keys (`vscode.SecretStorage`):** `openai`, `gemini`, `anthropic`, and `custom-openai`.
+```mermaid
+gitGraph
+    commit id: "1d55e80 init"
+    branch feat/rust-blame
+    commit id: "3b81d04 gix blame_file"
+    checkout main
+    branch feat/canvas-graph
+    commit id: "8c12f91 line history -L"
+    commit id: "7e10a9c 60fps canvas"
+    checkout main
+    merge feat/rust-blame tag: "0.2.0"
+    merge feat/canvas-graph id: "a5491e8 release ci"
+```
 
 ---
 
-## Architecture
+## Interactive Feature & API Explorer
 
-```text
-+-----------------------------------+      +------------------------------------+      +-------------------------------------+
-|   HTML5 Canvas Webviews (Browser) |      |  Thin TS Extension Host (~15%)      |      |  Rust Sidecar Daemon (~85%)         |
-|  - Commit Graph (60 FPS DAG)      | <--> |  - Blame/Heatmap/CodeLens/Trees    | <==> |  - Content-Length JSON-RPC (stdio)  |
-|  - Interactive Rebase Topology    |      |  - vscode.lm / Auth / SecretStorage|      |  - gitoxide (gix 0.91) + Lane Calc  |
-|  - Visual File & Line History     |      |  - RustSidecarClient (IPC)         |      |  - 39 Git Read/Write/Merge-Tree RPCs|
-+-----------------------------------+      +------------------------------------+      +-------------------------------------+
-```
+<details>
+<summary><strong>1. Code Archaeology: Blame, 6-Bucket Gutter Heatmap, CodeLens & Autolinks</strong> (click to expand)</summary>
 
-- **Zero-Tax Modularity:** `FeatureRegistry` activates modules lazily—disabled features register zero timers, file watchers, or background processes.
+- **Unified `BlameCacheService`:** Runs pure-Rust `gix::blame_file` once per clean file (with porcelain CLI fallback for dirty working-tree lines), powering inline blame, gutter heatmaps, hovers, and CodeLens from one cached snapshot.
+- **6-Bucket Gutter Heatmap:** Age-graded left gutter strip (`#f48771` hot → `#647387` cold), toggled via `deepgit.toggleGutterHeatmap`.
+- **Authorship CodeLens & Autolinks:** Function/class contributor summaries (`deepgit.features.codeLens`) plus automatic `#123` GitHub/GitLab links and custom prefix rules via `deepgit.autolinks`.
+
+</details>
+
+<details>
+<summary><strong>2. Subscription + Local Ollama + BYOK AI (12 Modes, Zero Markup)</strong> (click to expand)</summary>
+
+Run **DeepGit: Configure AI & Subscription** (`deepgit.configureAI`) to connect:
+
+| Mode | Category | How It Connects |
+| :--- | :--- | :--- |
+| `vscode-lm` | IDE / Copilot Subscription | `vscode.lm.selectChatModels()` — zero API key |
+| `github-models` | GitHub Account Subscription | `vscode.authentication` session → `models.inference.ai.azure.com` |
+| `claude-cli` / `gemini-cli` / `codex-cli` | Paid CLI Subscriptions | Invokes your authenticated `claude -p`, `gemini -p`, or `codex exec` CLI |
+| `custom-cli` | Custom CLI Wrapper | Configured via `deepgit.ai.customCliCommand` |
+| `ollama` | Local Offline | `http://127.0.0.1:11434/api/chat` (100% air-gapped) |
+| `openai` / `gemini` / `anthropic` / `custom-openai` | BYOK API Keys | Encrypted in `vscode.SecretStorage` (never stored in `settings.json`) |
+
+</details>
+
+<details>
+<summary><strong>3. All 21 VS Code Commands & 39 Rust JSON-RPC Methods</strong> (click to expand)</summary>
+
+- **Graph & History:** `deepgit.openCommitGraph`, `deepgit.openVisualFileHistory`, `deepgit.viewLineHistory`, `deepgit.viewFolderHistory`, `deepgit.openCommitFileDiff`, `deepgit.checkMergeConflicts`
+- **Editor & Archaeology:** `deepgit.toggleInlineBlame`, `deepgit.toggleGutterHeatmap`, `deepgit.toggleCodeLens`, `deepgit.openInteractiveRebasePreview`
+- **Worktrees, Reflog, Patches & PRs:** `deepgit.createWorktree`, `deepgit.openWorktree`, `deepgit.removeWorktree`, `deepgit.recoverReflogCommit`, `deepgit.applyPatchFromClipboard`, `deepgit.connectGitHubAuth`, `deepgit.connectGitLabAuth`, `deepgit.checkoutPrWorktree`, `deepgit.refreshViews`
+- **AI:** `deepgit.configureAI`, `deepgit.aiGenerateCommitMessage`
+- **Rust Sidecar (`rust/src/main.rs`):** 39 `Content-Length`-framed JSON-RPC methods covering graph lanes, `gix` blame, `log -L`, `merge-tree`, rebase state, repo health/maintenance, worktrees, stashes, reflog, and patches — documented in full on [the interactive docs site](https://toolsbyjs.github.io/deepgit/#rpc-protocol).
+
+</details>
 
 ---
 
@@ -94,10 +159,9 @@ code --install-extension deepgit-0.2.0.vsix --force
 
 ## Documentation & Guides
 
-All developer documentation lives online at [https://toolsbyjs.github.io/deepgit/](https://toolsbyjs.github.io/deepgit/) and in `docs/`:
-- `docs/index.html` — Self-contained single-page documentation website (interactive SVG architecture diagrams, all 21 commands, 14 settings, and 39 Rust JSON-RPC methods) ready for GitHub Pages.
-- `docs/BUILD_AND_DEPLOY.md` — Local builds, binary staging, VSIX installation across VS Code/Insiders/Cursor/Remote SSH, and troubleshooting.
-- `docs/PUBLISHING_GUIDE.md` — Public VS Code Marketplace & Open VSX publishing with multi-OS GitHub Actions CI.
+- **Interactive Single-Page Website:** [https://toolsbyjs.github.io/deepgit/](https://toolsbyjs.github.io/deepgit/) (`docs/index.html`)
+- **Build & Deploy Guide:** `docs/BUILD_AND_DEPLOY.md`
+- **Marketplace & Open VSX Publishing Guide:** `docs/PUBLISHING_GUIDE.md`
 
 ---
 
@@ -117,4 +181,4 @@ All developer documentation lives online at [https://toolsbyjs.github.io/deepgit
 
 ## License
 
-MIT License (clean-room open-source implementation, included in `LICENSE` and packaged `.vsix` releases).
+MIT License — clean-room open-source implementation, included in `LICENSE` and packaged `.vsix` releases.

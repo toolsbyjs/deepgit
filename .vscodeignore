@@ -6,6 +6,9 @@ src/**
 rust/**
 scripts/**
 docs/**
+resources/*.jpg
+resources/*.png
+resources/*.svg
 tsconfig.json
 esbuild.config.mjs
 .gitignore
@@ -13,3 +16,4 @@ esbuild.config.mjs
 **/*.ts
 !dist/**
 !bin/**
+!resources/icon.png
