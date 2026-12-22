@@ -24,6 +24,7 @@ import { InteractiveRebaseEditorProvider } from './views/interactiveRebaseEditor
 import { MergeConflictPanel } from './views/mergeConflictPanel';
 import { PrHubProvider } from './views/prHubProvider';
 import { PrReviewPanel } from './views/prReviewPanel';
+import { DeepGitTimelineProvider, ScmHistoryProvider } from './views/scmHistoryProvider';
 import { SymbolGraphPanel } from './views/symbolGraphPanel';
 import {
   BranchesWorktreesProvider,
@@ -37,6 +38,7 @@ import { VisualFileHistoryPanel } from './views/visualFileHistoryPanel';
 interface BuiltinGitRepo {
   rootUri: vscode.Uri;
   inputBox: { value: string };
+  state?: { onDidChange: vscode.Event<void> };
 }
 
 interface BuiltinGitApi {
@@ -75,6 +77,12 @@ export function activate(context: vscode.ExtensionContext): void {
   const historyProvider = new FileHistoryProvider(
     () => vscode.window.activeTextEditor?.document.uri.fsPath
   );
+  const scmHistoryProvider = new ScmHistoryProvider(
+    client,
+    () => getActiveRepoPath(),
+    () => vscode.window.activeTextEditor?.document.uri.fsPath
+  );
+  const timelineProvider = new DeepGitTimelineProvider(client, () => getActiveRepoPath());
   const prProvider = new PrHubProvider(prService, () => getActiveRepoPath());
   const codeLensProvider = new DeepGitCodeLensProvider(blameCache, () => getActiveRepoPath());
   const conflictLensProvider = new ConflictCodeLensProvider();
@@ -85,6 +93,8 @@ export function activate(context: vscode.ExtensionContext): void {
     branchesProvider.refresh();
     reflogProvider.refresh();
     historyProvider.refresh();
+    scmHistoryProvider.refresh();
+    timelineProvider.refresh();
     prProvider.refresh();
     codeLensProvider.refresh();
   };
@@ -109,6 +119,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerTreeDataProvider('deepgit.prView', prProvider),
     vscode.window.registerTreeDataProvider('deepgit.reflogView', reflogProvider),
     vscode.window.registerTreeDataProvider('deepgit.historyView', historyProvider),
+    vscode.window.registerTreeDataProvider('deepgit.scmHistoryView', scmHistoryProvider),
     vscode.window.registerCustomEditorProvider(
       InteractiveRebaseEditorProvider.viewType,
       new InteractiveRebaseEditorProvider(context.extensionUri, client, aiService, () =>
@@ -116,13 +127,37 @@ export function activate(context: vscode.ExtensionContext): void {
       ),
       { webviewOptions: { retainContextWhenHidden: true } }
     ),
-    vscode.window.onDidChangeActiveTextEditor(() => historyProvider.refresh())
+    vscode.window.onDidChangeActiveTextEditor(() => {
+      historyProvider.refresh();
+      scmHistoryProvider.refresh();
+    })
   );
+
+  try {
+    if (typeof vscode.workspace.registerTimelineProvider === 'function') {
+      context.subscriptions.push(
+        vscode.workspace.registerTimelineProvider('deepgit.timeline', 'DeepGit History', 'file', timelineProvider)
+      );
+    }
+  } catch {
+    // Timeline registration may be gated in some VS Code forks; SCM TreeView remains active.
+  }
 
   const gitApi = getBuiltinGitApi();
   if (gitApi) {
+    const repoStateSubs = new Set<string>();
+    const watchRepo = (repo: BuiltinGitRepo) => {
+      const key = repo.rootUri.toString();
+      if (repoStateSubs.has(key) || !repo.state?.onDidChange) return;
+      repoStateSubs.add(key);
+      context.subscriptions.push(repo.state.onDidChange(() => scmHistoryProvider.refresh()));
+    };
+    gitApi.repositories.forEach(watchRepo);
     context.subscriptions.push(
-      gitApi.onDidOpenRepository(() => refreshAll()),
+      gitApi.onDidOpenRepository((repo) => {
+        watchRepo(repo);
+        refreshAll();
+      }),
       gitApi.onDidCloseRepository(() => refreshAll())
     );
   }
@@ -464,6 +499,23 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (err) {
         vscode.window.showErrorMessage(`PR worktree failed: ${String(err)}`);
       }
+    }),
+    vscode.commands.registerCommand('deepgit.openCommitFromScm', (item?: DeepGitTreeItem) => {
+      const payload = item?.payload as { hash?: string } | undefined;
+      CommitGraphPanel.show(
+        context.extensionUri,
+        client,
+        aiService,
+        getActiveRepoPath(),
+        refreshAll,
+        payload?.hash
+      );
+    }),
+    vscode.commands.registerCommand('deepgit.copyCommitHash', async (item?: DeepGitTreeItem) => {
+      const payload = item?.payload as { hash?: string; shortHash?: string } | undefined;
+      if (!payload?.hash) return;
+      await vscode.env.clipboard.writeText(payload.hash);
+      vscode.window.showInformationMessage(`Copied commit SHA ${payload.shortHash ?? payload.hash.slice(0, 7)}.`);
     }),
     vscode.commands.registerCommand('deepgit.refreshViews', refreshAll)
   );

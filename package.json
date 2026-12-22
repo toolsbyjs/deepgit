@@ -2,7 +2,7 @@
   "name": "deepgit",
   "displayName": "DeepGit",
   "description": "Free, open-source, Rust-powered Git visualization, archaeology, Canvas Commit Graph, Interactive Rebase, Subscription + BYOK AI, and direct PR workflows for VS Code.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "deepgit",
   "license": "MIT",
   "icon": "resources/icon.png",
@@ -71,6 +71,13 @@
           "id": "deepgit.reflogView",
           "name": "Reflog & Stashes",
           "when": "config.deepgit.features.reflog"
+        }
+      ],
+      "scm": [
+        {
+          "id": "deepgit.scmHistoryView",
+          "name": "DeepGit History",
+          "when": "config.deepgit.features.scmHistoryView"
         }
       ]
     },
@@ -204,6 +211,16 @@
         "title": "DeepGit: Open Commit File Diff"
       },
       {
+        "command": "deepgit.openCommitFromScm",
+        "title": "DeepGit: Open Commit in Graph",
+        "icon": "$(git-commit)"
+      },
+      {
+        "command": "deepgit.copyCommitHash",
+        "title": "DeepGit: Copy Commit Hash",
+        "icon": "$(copy)"
+      },
+      {
         "command": "deepgit.refreshViews",
         "title": "DeepGit: Refresh All Views",
         "icon": "$(refresh)"
@@ -219,6 +236,11 @@
         {
           "command": "deepgit.createWorktree",
           "when": "view == deepgit.branchesView",
+          "group": "navigation"
+        },
+        {
+          "command": "deepgit.openVisualFileHistory",
+          "when": "view == deepgit.scmHistoryView",
           "group": "navigation"
         },
         {
@@ -245,6 +267,16 @@
         {
           "command": "deepgit.checkoutPrWorktree",
           "when": "view == deepgit.prView && viewItem == pullRequest",
+          "group": "inline"
+        },
+        {
+          "command": "deepgit.openCommitFromScm",
+          "when": "view == deepgit.scmHistoryView && viewItem == scmCommitItem",
+          "group": "inline"
+        },
+        {
+          "command": "deepgit.copyCommitHash",
+          "when": "view == deepgit.scmHistoryView && viewItem == scmCommitItem",
           "group": "inline"
         }
       ],
@@ -331,6 +363,11 @@
           "type": "boolean",
           "default": true,
           "description": "Show the DeepGit Overview sidebar view."
+        },
+        "deepgit.features.scmHistoryView": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show DeepGit Commit & File History directly inside the VS Code Source Control tab."
         },
         "deepgit.features.prHub": {
           "type": "boolean",

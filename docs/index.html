@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DeepGit v0.5.0 — Open-Source Rust-Powered Git Extension for VS Code</title>
+  <title>DeepGit v0.6.0 — Open-Source Rust-Powered Git Extension for VS Code</title>
   <meta name="description" content="Complete developer documentation, architecture infographics, JSON-RPC spec, AI subscription & BYOK guide, contribution guide, and MIT licensing for DeepGit." />
   <style>
     :root {
@@ -330,7 +330,7 @@
         <path d="M6 9v6M9 6h4a5 5 0 0 1 5 2" stroke="#93a4be" stroke-width="2" stroke-linecap="round"/>
       </svg>
       <span>DeepGit</span>
-      <span class="badge badge-cyan">v0.5.0</span>
+      <span class="badge badge-cyan">v0.6.0</span>
       <span class="badge badge-green">MIT</span>
     </div>
     <div class="topbar-spacer"></div>
@@ -358,8 +358,8 @@
       </div>
       <div class="nav-group">
         <div class="nav-title">Developer API</div>
-        <a class="nav-link" href="#commands">Commands (27)</a>
-        <a class="nav-link" href="#configuration">Configuration (18)</a>
+        <a class="nav-link" href="#commands">Commands (29)</a>
+        <a class="nav-link" href="#configuration">Configuration (19)</a>
         <a class="nav-link" href="#rpc-protocol">Rust JSON-RPC Spec (43)</a>
       </div>
       <div class="nav-group">
@@ -423,6 +423,14 @@
           <div class="card" style="padding:12px;">
             <img src="images/rebase-and-history.jpg" alt="DeepGit Interactive Rebase and Visual File History" style="width:100%;border-radius:8px;display:block;border:1px solid var(--border);" />
             <div style="margin-top:10px;font-size:13px;"><strong>Interactive Rebase &amp; Visual History</strong> — Canvas topology spine, live conflict drawer &amp; code churn charts.</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <img src="images/scm-history-view.jpg" alt="DeepGit History inside VS Code Source Control Tab" style="width:100%;border-radius:8px;display:block;border:1px solid var(--border);" />
+            <div style="margin-top:10px;font-size:13px;"><strong>Source Control Tab History (<code>v0.6.0</code>)</strong> — File &amp; repository commits right under <code>Changes</code> with lazy changed files &amp; click-to-diff.</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <img src="images/timeline-and-graph.jpg" alt="DeepGit Explorer Timeline and Commit Graph View" style="width:100%;border-radius:8px;display:block;border:1px solid var(--border);" />
+            <div style="margin-top:10px;font-size:13px;"><strong>Explorer Timeline &amp; Graph Jump</strong> — Native file timeline entries with diff tooltips &amp; 1-click Commit Graph inspection.</div>
           </div>
         </div>
       </section>
@@ -677,7 +685,7 @@
           <li><strong>Uncommitted Changes (<code>WIP</code>) Row:</strong> Displays staged, modified, and untracked counts at row 0 with click-to-diff vs. <code>HEAD</code> and right-click <em>Stash / Clean / Discard</em> actions.</li>
           <li><strong><code>Ctrl+Click</code> / <code>Cmd+Click</code> 2-Commit Diff:</strong> Select any commit, then <code>Ctrl+Click</code> a second commit to run <code>git/compareRefs</code> + <code>git/mergeTree</code> and diff any changed file.</li>
           <li><strong>Graph Filters &amp; Repo Health:</strong> Filter by commit message, author, code string (<code>git -S</code>), branch, remote visibility, or hide merges—plus one-click <strong>Fetch</strong>, <strong>Load More (+250)</strong>, and <strong>Optimize</strong> (writes <code>commit-graph</code> &amp; runs <code>git gc --auto</code>).</li>
-          <li><strong>File, Line (<code>-L</code>) &amp; Folder History:</strong> Right-click files or folders in Explorer, or select lines in any editor, to inspect churn charts, line-level patch evolution, open historical revisions, or diff against the current workspace file.</li>
+          <li><strong>File, Line (<code>-L</code>), Folder &amp; Source Control History:</strong> Right-click files or folders in Explorer, select lines in any editor, or expand <strong>DeepGit History</strong> directly inside VS Code's native <strong>Source Control (<code>scm</code>)</strong> tab (plus native Timeline) to browse commits, changed files, and side-by-side diffs without leaving Source Control.</li>
         </ul>
       </section>
 
@@ -742,7 +750,7 @@
 
       <!-- COMMANDS TABLE -->
       <section id="commands">
-        <h2>9. Command Reference (27 Commands)</h2>
+        <h2>9. Command Reference (29 Commands)</h2>
         <div class="table-wrap">
           <table class="searchable-table">
             <thead>
@@ -774,7 +782,9 @@
               <tr><td><code>deepgit.connectGitHubAuth</code></td><td>DeepGit: Connect GitHub Account</td><td>Pull Requests View</td></tr>
               <tr><td><code>deepgit.connectGitLabAuth</code></td><td>DeepGit: Connect GitLab Token</td><td>Pull Requests View</td></tr>
               <tr><td><code>deepgit.checkoutPrWorktree</code></td><td>DeepGit: Open PR in Worktree</td><td>Pull Request Context Menu</td></tr>
-              <tr><td><code>deepgit.openCommitFileDiff</code></td><td>DeepGit: Open Commit File Diff</td><td>Hover Links</td></tr>
+              <tr><td><code>deepgit.openCommitFileDiff</code></td><td>DeepGit: Open Commit File Diff</td><td>Hover Links, SCM History</td></tr>
+              <tr><td><code>deepgit.openCommitFromScm</code></td><td>DeepGit: Open Commit in Graph</td><td>Source Control DeepGit History</td></tr>
+              <tr><td><code>deepgit.copyCommitHash</code></td><td>DeepGit: Copy Commit Hash</td><td>Source Control DeepGit History</td></tr>
               <tr><td><code>deepgit.refreshViews</code></td><td>DeepGit: Refresh All Views</td><td>View Title</td></tr>
             </tbody>
           </table>
@@ -783,7 +793,7 @@
 
       <!-- CONFIGURATION TABLE -->
       <section id="configuration">
-        <h2>10. Configuration Schema (18 Settings)</h2>
+        <h2>10. Configuration Schema (19 Settings)</h2>
         <div class="table-wrap">
           <table class="searchable-table">
             <thead>
@@ -798,6 +808,7 @@
               <tr><td><code>deepgit.blame.maxSummaryLength</code></td><td><code>number</code> (<code>48</code>)</td><td>Maximum summary length shown inline.</td></tr>
               <tr><td><code>deepgit.features.codeLens</code></td><td><code>boolean</code> (<code>false</code>)</td><td>Authorship CodeLens above functions &amp; classes.</td></tr>
               <tr><td><code>deepgit.features.homeView</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show Overview view in Activity Bar.</td></tr>
+              <tr><td><code>deepgit.features.scmHistoryView</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show DeepGit Commit &amp; File History directly inside the VS Code Source Control tab.</td></tr>
               <tr><td><code>deepgit.features.prHub</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show direct GitHub/GitLab Pull Requests view.</td></tr>
               <tr><td><code>deepgit.features.reflog</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Show Reflog &amp; Stashes recovery view.</td></tr>
               <tr><td><code>deepgit.features.commitGraph</code></td><td><code>boolean</code> (<code>true</code>)</td><td>Enable Canvas Commit Graph panel.</td></tr>
@@ -874,8 +885,8 @@ cargo test --manifest-path rust/Cargo.toml
 npm run package:vsix
 
 # Install into VS Code, Insiders, Cursor, or specific Profiles:
-code --install-extension deepgit-0.5.0.vsix --force
-code --profile "Work" --install-extension deepgit-0.5.0.vsix --force</pre>
+code --install-extension deepgit-0.6.0.vsix --force
+code --profile "Work" --install-extension deepgit-0.6.0.vsix --force</pre>
         </div>
 
         <div class="callout callout-warn">
@@ -953,7 +964,7 @@ code --profile "Work" --install-extension deepgit-0.5.0.vsix --force</pre>
               <tr><th>Component</th><th>Version</th><th>License</th><th>Role</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>deepgit</code> &amp; <code>deepgit-core</code></td><td><code>0.5.0</code></td><td>MIT</td><td>Extension host, Canvas webviews &amp; Rust sidecar</td></tr>
+              <tr><td><code>deepgit</code> &amp; <code>deepgit-core</code></td><td><code>0.6.0</code></td><td>MIT</td><td>Extension host, Canvas webviews &amp; Rust sidecar</td></tr>
               <tr><td><code>gix</code> (gitoxide)</td><td><code>0.91.0</code></td><td>MIT OR Apache-2.0</td><td>Pure-Rust Git discovery, blame &amp; object layer</td></tr>
               <tr><td><code>serde</code> &amp; <code>serde_json</code></td><td><code>1.0</code></td><td>MIT OR Apache-2.0</td><td>Typed JSON-RPC serialization</td></tr>
               <tr><td><code>esbuild</code></td><td><code>0.24.0</code></td><td>MIT</td><td>Extension &amp; browser bundle compiler (dev)</td></tr>
