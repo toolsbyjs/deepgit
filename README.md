@@ -7,7 +7,7 @@
 **Free, open-source, Rust-powered Git intelligence, 60 FPS Canvas Commit Graph, Visual File & Line History, Interactive Rebase, and Subscription + BYOK AI for VS Code.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.6.0-38bdf8.svg)](https://github.com/toolsbyjs/deepgit/releases)
+[![Version](https://img.shields.io/badge/Version-0.8.0-38bdf8.svg)](https://github.com/toolsbyjs/deepgit/releases)
 [![Rust Engine](https://img.shields.io/badge/Rust-gitoxide%20gix%200.91-38bdf8.svg)](https://github.com/toolsbyjs/deepgit)
 [![Interactive Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-c084fc.svg)](https://toolsbyjs.github.io/deepgit/)
 [![Releases](https://img.shields.io/badge/Releases-Download%20VSIX-fbbf24.svg)](https://github.com/toolsbyjs/deepgit/releases)
@@ -114,6 +114,8 @@ gitGraph
 - **3-Way Visual Merge Conflict Editor (`v0.3.0`):** Parses 2-way and `diff3` (`|||||||`) + stage `:1:` base conflicts in Rust, with inline CodeLenses (`Accept Current`, `Accept Incoming`, `Accept Both`, `AI Resolve Hunk`) and a side-by-side 3-column resolver (`Save & Stage`).
 - **Interactive PR Reviewer (`v0.4.0`):** Fetches PR/MR files, threaded comments, and live CI Check Runs / GitLab Pipelines; supports side-by-side diffs, **AI Review PR**, **Open in Worktree**, and submitting **Comment / Approve / Request Changes** directly inside VS Code.
 - **Source Control Tab History (`v0.6.0`):** Embedded **DeepGit History** view directly inside VS Code's native **Source Control (`scm`)** sidebar—showing active file history + repository commits, expandable commit changed files with `+add/-del` stats, click-to-diff, inline **Open in Graph** / **Copy SHA**, and VS Code Timeline integration.
+- **Everyday Editor Ergonomics & Revision Time-Travel (`v0.7.0`):** Smart active-editor multi-repo tracking, **Editor Title** buttons & `Alt+G [` / `Alt+G ]` shortcuts to step backward/forward across file commits in virtual diffs, clickable blame hover action links, reliable first-open Commit Graph focus, and full context actions on Branches (`Checkout`, `Create Branch`, `Merge`, `Preview Conflicts`) and Stashes (`Save`, `Apply`, `Pop`, `Drop`).
+- **Unified Right-Click Context Submenus & Quick Switcher (`v0.8.0`):** Categorized **DeepGit** submenus across **Editor**, **Editor Gutter / Line Numbers**, **Explorer**, and **Source Control Changes** (`scm/resourceState/context`), expanded DeepGit TreeView right-click actions, plus **DeepGit: Quick Switch Views, Overlays & Workflows** (`Alt+G Alt+S`) showing live `[ON]`/`[OFF]` overlay toggles.
 - **Workspace Symbol History &amp; Dependency Graph (`v0.5.0`):** Interactive Canvas graph mapping module imports weighted by Git commit churn hotspots, paired with `git log -S` symbol evolution search across the workspace.
 
 </details>
@@ -135,11 +137,11 @@ Run **DeepGit: Configure AI & Subscription** (`deepgit.configureAI`) to connect:
 </details>
 
 <details>
-<summary><strong>3. All 29 VS Code Commands &amp; 43 Rust JSON-RPC Methods</strong> (click to expand)</summary>
+<summary><strong>3. All 40 VS Code Commands, 7 Keybindings &amp; 43 Rust JSON-RPC Methods</strong> (click to expand)</summary>
 
-- **Graph, History &amp; Architecture:** `deepgit.openCommitGraph`, `deepgit.openVisualFileHistory`, `deepgit.viewLineHistory`, `deepgit.viewFolderHistory`, `deepgit.openDependencyGraph`, `deepgit.searchSymbolHistory`, `deepgit.openCommitFileDiff`, `deepgit.openCommitFromScm`, `deepgit.copyCommitHash`, `deepgit.checkMergeConflicts`
-- **Blame, Rebase &amp; Conflict Resolution:** `deepgit.toggleInlineBlame`, `deepgit.toggleGutterHeatmap`, `deepgit.toggleGutterBlame`, `deepgit.toggleCodeLens`, `deepgit.openInteractiveRebasePreview`, `deepgit.openMergeConflictEditor`, `deepgit.resolveInlineConflict`
-- **Worktrees, Reflog, Patches &amp; PRs:** `deepgit.createWorktree`, `deepgit.openWorktree`, `deepgit.removeWorktree`, `deepgit.recoverReflogCommit`, `deepgit.applyPatchFromClipboard`, `deepgit.connectGitHubAuth`, `deepgit.connectGitLabAuth`, `deepgit.openPrReviewer`, `deepgit.checkoutPrWorktree`, `deepgit.refreshViews`
+- **Quick Switch, Graph &amp; History Navigation:** `deepgit.quickSwitch` (`Alt+G Alt+S`), `deepgit.openCommitGraph` (`Alt+G Alt+G`), `deepgit.openVisualFileHistory` (`Alt+G Alt+H`), `deepgit.viewLineHistory` (`Alt+G Alt+L`), `deepgit.viewFolderHistory`, `deepgit.fileRevisionPrev` (`Alt+G [`), `deepgit.fileRevisionNext` (`Alt+G ]`), `deepgit.openDependencyGraph`, `deepgit.searchSymbolHistory`, `deepgit.openCommitFileDiff`, `deepgit.openCommitFromScm`, `deepgit.copyCommitHash`, `deepgit.checkMergeConflicts`
+- **Blame, Rebase &amp; Conflict Resolution:** `deepgit.toggleInlineBlame` (`Alt+G Alt+B`), `deepgit.toggleGutterHeatmap`, `deepgit.toggleGutterBlame`, `deepgit.toggleCodeLens`, `deepgit.openInteractiveRebasePreview`, `deepgit.openMergeConflictEditor`, `deepgit.resolveInlineConflict`
+- **Branches, Stashes, Worktrees, Reflog, Patches &amp; PRs:** `deepgit.checkoutBranch`, `deepgit.createBranchFromItem`, `deepgit.mergeBranchIntoCurrent`, `deepgit.compareBranchWithHead`, `deepgit.stashSave`, `deepgit.stashApply`, `deepgit.stashPop`, `deepgit.stashDrop`, `deepgit.createWorktree`, `deepgit.openWorktree`, `deepgit.removeWorktree`, `deepgit.recoverReflogCommit`, `deepgit.applyPatchFromClipboard`, `deepgit.connectGitHubAuth`, `deepgit.connectGitLabAuth`, `deepgit.openPrReviewer`, `deepgit.checkoutPrWorktree`, `deepgit.refreshViews`
 - **AI:** `deepgit.configureAI`, `deepgit.aiGenerateCommitMessage`
 - **Rust Sidecar (`rust/src/main.rs`):** 43 `Content-Length`-framed JSON-RPC methods covering graph lanes, `gix` blame, `log -L`/`-S`, dependency import scanning, 3-way conflict parsing/staging, `merge-tree`, rebase state, repo health/maintenance, worktrees, stashes, reflog, and patches — documented in full on [the interactive docs site](https://toolsbyjs.github.io/deepgit/#rpc-protocol).
 
@@ -168,7 +170,7 @@ Open this folder in VS Code and press **F5** (`Run DeepGit Extension`) to launch
 
 ```powershell
 npm run package:vsix
-code --install-extension deepgit-0.6.0.vsix --force
+code --install-extension deepgit-0.8.0.vsix --force
 ```
 
 ---

@@ -6,9 +6,11 @@ import { PrService, PullRequestItem } from './core/prService';
 import {
   ActionResult,
   BranchInfo,
+  FileHistoryPoint,
   MergeTreeResult,
   ReflogEntry,
   RustSidecarClient,
+  StashInfo,
   WorktreeInfo
 } from './core/rustClient';
 import { DEEPGIT_REV_SCHEME, VirtualRevisionProvider } from './core/virtualDocProvider';
@@ -55,12 +57,42 @@ function getBuiltinGitApi(): BuiltinGitApi | undefined {
   return undefined;
 }
 
-function getActiveRepoPath(): string | undefined {
+function isPathInside(parentPath: string, targetPath: string): boolean {
+  const rel = path.relative(parentPath, targetPath);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function getRepoForUri(uri?: vscode.Uri): string | undefined {
+  if (uri?.scheme === DEEPGIT_REV_SCHEME) {
+    const parsed = VirtualRevisionProvider.parseUri(uri);
+    if (parsed?.repoPath) return parsed.repoPath;
+  }
+
   const api = getBuiltinGitApi();
+  if (uri?.scheme === 'file' && api && api.repositories.length > 0) {
+    let bestMatch: string | undefined;
+    for (const repo of api.repositories) {
+      const root = repo.rootUri.fsPath;
+      if (isPathInside(root, uri.fsPath) && (!bestMatch || root.length > bestMatch.length)) {
+        bestMatch = root;
+      }
+    }
+    if (bestMatch) return bestMatch;
+  }
+
+  if (uri) {
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
+    if (folder) return folder.uri.fsPath;
+  }
+
   if (api && api.repositories.length > 0) {
     return api.repositories[0].rootUri.fsPath;
   }
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+}
+
+function getActiveRepoPath(): string | undefined {
+  return getRepoForUri(vscode.window.activeTextEditor?.document.uri);
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -82,9 +114,9 @@ export function activate(context: vscode.ExtensionContext): void {
     () => getActiveRepoPath(),
     () => vscode.window.activeTextEditor?.document.uri.fsPath
   );
-  const timelineProvider = new DeepGitTimelineProvider(client, () => getActiveRepoPath());
+  const timelineProvider = new DeepGitTimelineProvider(client, getRepoForUri);
   const prProvider = new PrHubProvider(prService, () => getActiveRepoPath());
-  const codeLensProvider = new DeepGitCodeLensProvider(blameCache, () => getActiveRepoPath());
+  const codeLensProvider = new DeepGitCodeLensProvider(blameCache, getRepoForUri);
   const conflictLensProvider = new ConflictCodeLensProvider();
 
   const refreshAll = () => {
@@ -99,6 +131,8 @@ export function activate(context: vscode.ExtensionContext): void {
     codeLensProvider.refresh();
   };
 
+  let lastActiveRepo = getActiveRepoPath();
+
   context.subscriptions.push(
     output,
     client,
@@ -110,7 +144,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.languages.registerHoverProvider(
       { scheme: 'file' },
-      new DeepGitHoverProvider(blameCache, () => getActiveRepoPath())
+      new DeepGitHoverProvider(blameCache, getRepoForUri)
     ),
     vscode.languages.registerCodeLensProvider({ scheme: 'file' }, codeLensProvider),
     vscode.languages.registerCodeLensProvider({ scheme: 'file' }, conflictLensProvider),
@@ -127,9 +161,15 @@ export function activate(context: vscode.ExtensionContext): void {
       ),
       { webviewOptions: { retainContextWhenHidden: true } }
     ),
-    vscode.window.onDidChangeActiveTextEditor(() => {
-      historyProvider.refresh();
-      scmHistoryProvider.refresh();
+    vscode.window.onDidChangeActiveTextEditor((ed) => {
+      const nextRepo = getRepoForUri(ed?.document.uri);
+      if (nextRepo !== lastActiveRepo) {
+        lastActiveRepo = nextRepo;
+        refreshAll();
+      } else {
+        historyProvider.refresh();
+        scmHistoryProvider.refresh();
+      }
     })
   );
 
@@ -163,23 +203,146 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   context.subscriptions.push(
-    new BlameDecorationController(blameCache, () => getActiveRepoPath())
+    new BlameDecorationController(blameCache, getRepoForUri)
   );
 
+  const runRepoGitAction = async (
+    method: string,
+    params: Record<string, unknown>,
+    errorPrefix: string
+  ): Promise<ActionResult | undefined> => {
+    try {
+      const res = await client.request<ActionResult>(method, params);
+      vscode.window.showInformationMessage(res.message);
+      refreshAll();
+      return res;
+    } catch (err) {
+      vscode.window.showErrorMessage(`${errorPrefix}: ${String(err)}`);
+      return undefined;
+    }
+  };
+
+  const resolveCommandUri = (arg: unknown, fallbackRepo?: string): vscode.Uri | undefined => {
+    if (arg instanceof vscode.Uri) return arg;
+    if (arg && typeof arg === 'object') {
+      const obj = arg as {
+        resourceUri?: vscode.Uri;
+        uri?: vscode.Uri;
+        payload?: { filePath?: string };
+      };
+      if (obj.resourceUri) return obj.resourceUri;
+      if (obj.uri) return obj.uri;
+      const repo = fallbackRepo ?? getActiveRepoPath();
+      if (obj.payload?.filePath && repo) {
+        return vscode.Uri.file(path.join(repo, obj.payload.filePath));
+      }
+    }
+    return vscode.window.activeTextEditor?.document.uri;
+  };
+
+  const stepFileRevision = async (direction: 'prev' | 'next', arg?: unknown): Promise<void> => {
+    const uri = resolveCommandUri(arg);
+    if (!uri) {
+      vscode.window.showInformationMessage('Open a file inside a Git repository first.');
+      return;
+    }
+
+    let repoPath: string | undefined;
+    let relPath: string | undefined;
+    let currentRev: string | undefined;
+
+    if (uri.scheme === DEEPGIT_REV_SCHEME) {
+      const parsed = VirtualRevisionProvider.parseUri(uri);
+      if (parsed) {
+        repoPath = parsed.repoPath;
+        relPath = parsed.filePath;
+        currentRev = parsed.rev.replace(/~1$/, '');
+      }
+    } else if (uri.scheme === 'file') {
+      repoPath = getRepoForUri(uri);
+      if (repoPath) {
+        const rel = path.relative(repoPath, uri.fsPath).replace(/\\/g, '/');
+        if (rel && !rel.startsWith('..')) relPath = rel;
+      }
+    }
+
+    if (!repoPath || !relPath) {
+      vscode.window.showInformationMessage('Active editor is not inside a tracked Git repository.');
+      return;
+    }
+
+    try {
+      const points = await client.request<FileHistoryPoint[]>('git/fileHistory', {
+        repoPath,
+        filePath: relPath,
+        limit: 100
+      });
+      if (points.length === 0) {
+        vscode.window.showInformationMessage(`No Git commits found for ${path.basename(relPath)}.`);
+        return;
+      }
+
+      const currentIdx = currentRev
+        ? points.findIndex((p) => p.hash === currentRev || p.shortHash === currentRev)
+        : -1;
+
+      if (direction === 'prev') {
+        const targetIdx = currentRev === undefined ? 0 : currentIdx >= 0 ? currentIdx + 1 : 0;
+        if (targetIdx >= points.length) {
+          vscode.window.showInformationMessage('Already at the oldest commit in loaded file history.');
+          return;
+        }
+        const target = points[targetIdx];
+        const left = VirtualRevisionProvider.buildUri(repoPath, `${target.hash}~1`, relPath);
+        const right = VirtualRevisionProvider.buildUri(repoPath, target.hash, relPath);
+        await vscode.commands.executeCommand(
+          'vscode.diff',
+          left,
+          right,
+          `${path.basename(relPath)} (${target.shortHash} [${targetIdx + 1}/${points.length}]: ${target.subject})`
+        );
+      } else {
+        if (currentRev === undefined) {
+          vscode.window.showInformationMessage('Already viewing the current working file.');
+          return;
+        }
+        if (currentIdx === 0) {
+          await vscode.window.showTextDocument(vscode.Uri.file(path.join(repoPath, relPath)));
+          return;
+        }
+        const targetIdx = currentIdx > 0 ? currentIdx - 1 : 0;
+        const target = points[targetIdx];
+        const left = VirtualRevisionProvider.buildUri(repoPath, `${target.hash}~1`, relPath);
+        const right = VirtualRevisionProvider.buildUri(repoPath, target.hash, relPath);
+        await vscode.commands.executeCommand(
+          'vscode.diff',
+          left,
+          right,
+          `${path.basename(relPath)} (${target.shortHash} [${targetIdx + 1}/${points.length}]: ${target.subject})`
+        );
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`Failed to step file revision: ${String(err)}`);
+    }
+  };
+
   context.subscriptions.push(
-    vscode.commands.registerCommand('deepgit.openCommitGraph', (arg?: { hash?: string }) => {
+    vscode.commands.registerCommand('deepgit.openCommitGraph', (arg?: { hash?: string; payload?: { hash?: string } }) => {
+      const hash = arg?.hash ?? arg?.payload?.hash;
       CommitGraphPanel.show(
         context.extensionUri,
         client,
         aiService,
         getActiveRepoPath(),
         refreshAll,
-        arg?.hash
+        hash
       );
     }),
-    vscode.commands.registerCommand('deepgit.openVisualFileHistory', (uri?: vscode.Uri) => {
-      const repo = getActiveRepoPath();
-      const file = uri?.fsPath ?? vscode.window.activeTextEditor?.document.uri.fsPath;
+    vscode.commands.registerCommand('deepgit.openVisualFileHistory', (arg?: unknown) => {
+      const targetUri = resolveCommandUri(arg);
+      const parsedRev = targetUri ? VirtualRevisionProvider.parseUri(targetUri) : undefined;
+      const repo = parsedRev?.repoPath ?? getRepoForUri(targetUri);
+      const file = parsedRev ? path.join(parsedRev.repoPath, parsedRev.filePath) : targetUri?.fsPath;
       if (!repo || !file) {
         vscode.window.showInformationMessage('Open a file inside a Git repository first.');
         return;
@@ -189,24 +352,29 @@ export function activate(context: vscode.ExtensionContext): void {
         targetPath: file
       });
     }),
-    vscode.commands.registerCommand('deepgit.viewLineHistory', () => {
-      const repo = getActiveRepoPath();
+    vscode.commands.registerCommand('deepgit.fileRevisionPrev', (arg?: unknown) => stepFileRevision('prev', arg)),
+    vscode.commands.registerCommand('deepgit.fileRevisionNext', (arg?: unknown) => stepFileRevision('next', arg)),
+    vscode.commands.registerCommand('deepgit.viewLineHistory', (arg?: { uri?: vscode.Uri; lineNumber?: number }) => {
       const editor = vscode.window.activeTextEditor;
-      if (!repo || !editor || editor.document.uri.scheme !== 'file') {
+      const targetUri = resolveCommandUri(arg);
+      const repo = getRepoForUri(targetUri);
+      if (!repo || !targetUri || targetUri.scheme !== 'file') {
         vscode.window.showInformationMessage('Open a file and select lines inside a Git repository first.');
         return;
       }
-      const startLine = editor.selection.start.line + 1;
-      const endLine = editor.selection.end.line + 1;
+      const lineFromArg = typeof arg?.lineNumber === 'number' ? arg.lineNumber : undefined;
+      const startLine = lineFromArg ?? (editor && editor.document.uri.toString() === targetUri.toString() ? editor.selection.start.line + 1 : 1);
+      const endLine = lineFromArg ?? (editor && editor.document.uri.toString() === targetUri.toString() ? editor.selection.end.line + 1 : startLine);
       VisualFileHistoryPanel.show(context.extensionUri, client, repo, {
         kind: 'line',
-        targetPath: editor.document.uri.fsPath,
+        targetPath: targetUri.fsPath,
         startLine,
         endLine
       });
     }),
-    vscode.commands.registerCommand('deepgit.viewFolderHistory', (uri?: vscode.Uri) => {
-      const repo = getActiveRepoPath();
+    vscode.commands.registerCommand('deepgit.viewFolderHistory', (arg?: unknown) => {
+      const uri = resolveCommandUri(arg);
+      const repo = getRepoForUri(uri);
       const folder = uri?.fsPath ?? repo;
       if (!repo || !folder) {
         vscode.window.showInformationMessage('Open a Git repository folder first.');
@@ -217,24 +385,26 @@ export function activate(context: vscode.ExtensionContext): void {
         targetPath: folder
       });
     }),
-    vscode.commands.registerCommand('deepgit.openCommitFileDiff', async (arg?: { hash?: string; filePath?: string }) => {
+    vscode.commands.registerCommand('deepgit.openCommitFileDiff', async (arg?: { hash?: string; filePath?: string; payload?: { hash?: string; filePath?: string } }) => {
       const repo = getActiveRepoPath();
-      if (!repo || !arg?.hash || !arg?.filePath) return;
-      const left = VirtualRevisionProvider.buildUri(repo, `${arg.hash}~1`, arg.filePath);
-      const right = VirtualRevisionProvider.buildUri(repo, arg.hash, arg.filePath);
+      const target = arg?.hash && arg?.filePath ? { hash: arg.hash, filePath: arg.filePath } : arg?.payload;
+      if (!repo || !target?.hash || !target?.filePath) return;
+      const left = VirtualRevisionProvider.buildUri(repo, `${target.hash}~1`, target.filePath);
+      const right = VirtualRevisionProvider.buildUri(repo, target.hash, target.filePath);
       await vscode.commands.executeCommand(
         'vscode.diff',
         left,
         right,
-        `${arg.filePath} (${arg.hash.slice(0, 7)})`
+        `${target.filePath} (${target.hash.slice(0, 7)})`
       );
     }),
     vscode.commands.registerCommand('deepgit.openInteractiveRebasePreview', () => {
       InteractiveRebaseEditorProvider.openLayoutPreview(context.extensionUri);
     }),
-    vscode.commands.registerCommand('deepgit.openMergeConflictEditor', (uri?: vscode.Uri) => {
-      const repo = getActiveRepoPath();
-      const targetFs = uri?.fsPath ?? vscode.window.activeTextEditor?.document.uri.fsPath;
+    vscode.commands.registerCommand('deepgit.openMergeConflictEditor', (arg?: unknown) => {
+      const uri = resolveCommandUri(arg);
+      const repo = getRepoForUri(uri);
+      const targetFs = uri?.scheme === 'file' ? uri.fsPath : undefined;
       const rel = repo && targetFs ? path.relative(repo, targetFs).replace(/\\/g, '/') : '';
       MergeConflictPanel.show(
         context.extensionUri,
@@ -325,8 +495,9 @@ export function activate(context: vscode.ExtensionContext): void {
             )
         );
         const api = getBuiltinGitApi();
-        if (api && api.repositories.length > 0) {
-          api.repositories[0].inputBox.value = msg;
+        const activeRepo = api?.repositories.find((r) => r.rootUri.fsPath === repo) ?? api?.repositories[0];
+        if (activeRepo) {
+          activeRepo.inputBox.value = msg;
           vscode.window.showInformationMessage('DeepGit placed the generated commit message in Source Control.');
         } else {
           await vscode.env.clipboard.writeText(msg);
@@ -500,6 +671,89 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.window.showErrorMessage(`PR worktree failed: ${String(err)}`);
       }
     }),
+    vscode.commands.registerCommand('deepgit.checkoutBranch', async (item?: DeepGitTreeItem) => {
+      const repo = getActiveRepoPath();
+      const b = item?.payload as BranchInfo | undefined;
+      if (!repo || !b?.name) return;
+      const target = b.isRemote ? b.name.replace(/^[^/]+\//, '') : b.name;
+      await runRepoGitAction('git/checkout', { repoPath: repo, target }, 'Checkout failed');
+    }),
+    vscode.commands.registerCommand('deepgit.createBranchFromItem', async (item?: DeepGitTreeItem) => {
+      const repo = getActiveRepoPath();
+      const b = item?.payload as BranchInfo | undefined;
+      if (!repo || !b?.name) return;
+      const name = await vscode.window.showInputBox({
+        title: `Create Branch from ${b.name}`,
+        placeHolder: 'feature/my-branch'
+      });
+      if (!name?.trim()) return;
+      await runRepoGitAction(
+        'git/createBranch',
+        { repoPath: repo, name: name.trim(), target: b.name },
+        'Create branch failed'
+      );
+    }),
+    vscode.commands.registerCommand('deepgit.mergeBranchIntoCurrent', async (item?: DeepGitTreeItem) => {
+      const repo = getActiveRepoPath();
+      const b = item?.payload as BranchInfo | undefined;
+      if (!repo || !b?.name || b.isCurrent) return;
+      await runRepoGitAction('git/mergeRef', { repoPath: repo, target: b.name }, 'Merge failed');
+    }),
+    vscode.commands.registerCommand('deepgit.compareBranchWithHead', async (item?: DeepGitTreeItem) => {
+      const repo = getActiveRepoPath();
+      const b = item?.payload as BranchInfo | undefined;
+      if (!repo || !b?.name) return;
+      try {
+        const res = await client.request<MergeTreeResult>('git/mergeTree', {
+          repoPath: repo,
+          base: 'HEAD',
+          target: b.name
+        });
+        if (res.hasConflicts) {
+          vscode.window.showWarningMessage(
+            `${res.summary}: ${res.conflictingFiles.slice(0, 5).join(', ')}`
+          );
+        } else {
+          vscode.window.showInformationMessage(res.summary);
+        }
+      } catch (err) {
+        vscode.window.showErrorMessage(`Conflict preview failed: ${String(err)}`);
+      }
+    }),
+    vscode.commands.registerCommand('deepgit.stashSave', async () => {
+      const repo = getActiveRepoPath();
+      if (!repo) return;
+      const message = await vscode.window.showInputBox({
+        title: 'DeepGit: Stash Working Changes',
+        placeHolder: 'Optional stash message (leave empty for default)...'
+      });
+      if (message === undefined) return;
+      await runRepoGitAction('git/stashSave', { repoPath: repo, message: message.trim() }, 'Stash save failed');
+    }),
+    vscode.commands.registerCommand('deepgit.stashApply', async (item?: DeepGitTreeItem) => {
+      const repo = getActiveRepoPath();
+      const s = item?.payload as StashInfo | undefined;
+      if (!repo || !s?.selector) return;
+      await runRepoGitAction('git/stashApply', { repoPath: repo, selector: s.selector }, 'Stash apply failed');
+    }),
+    vscode.commands.registerCommand('deepgit.stashPop', async (item?: DeepGitTreeItem) => {
+      const repo = getActiveRepoPath();
+      const s = item?.payload as StashInfo | undefined;
+      if (!repo || !s?.selector) return;
+      await runRepoGitAction('git/stashPop', { repoPath: repo, selector: s.selector }, 'Stash pop failed');
+    }),
+    vscode.commands.registerCommand('deepgit.stashDrop', async (item?: DeepGitTreeItem) => {
+      const repo = getActiveRepoPath();
+      const s = item?.payload as StashInfo | undefined;
+      if (!repo || !s?.selector) return;
+      const confirm = await vscode.window.showWarningMessage(
+        `Drop ${s.selector} (${s.message}) permanently?`,
+        { modal: true },
+        'Drop Stash'
+      );
+      if (confirm !== 'Drop Stash') return;
+      await runRepoGitAction('git/stashDrop', { repoPath: repo, selector: s.selector }, 'Stash drop failed');
+    }),
     vscode.commands.registerCommand('deepgit.openCommitFromScm', (item?: DeepGitTreeItem) => {
       const payload = item?.payload as { hash?: string } | undefined;
       CommitGraphPanel.show(
@@ -516,6 +770,52 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!payload?.hash) return;
       await vscode.env.clipboard.writeText(payload.hash);
       vscode.window.showInformationMessage(`Copied commit SHA ${payload.shortHash ?? payload.hash.slice(0, 7)}.`);
+    }),
+    vscode.commands.registerCommand('deepgit.quickSwitch', async () => {
+      const cfg = vscode.workspace.getConfiguration('deepgit.features');
+      const stateTag = (key: string, def: boolean) => (cfg.get<boolean>(key, def) ? '[ON]' : '[OFF]');
+      const aiMode = cfg.get<string>('aiProvider', 'disabled');
+
+      interface SwitchItem extends vscode.QuickPickItem {
+        command?: string;
+        toggleKey?: string;
+        toggleDefault?: boolean;
+      }
+
+      const items: SwitchItem[] = [
+        { label: `$(comment) Toggle Inline Blame ${stateTag('inlineBlame', true)}`, toggleKey: 'inlineBlame', toggleDefault: true },
+        { label: `$(flame) Toggle Gutter Heatmap ${stateTag('gutterHeatmap', false)}`, toggleKey: 'gutterHeatmap', toggleDefault: false },
+        { label: `$(person) Toggle Gutter File Blame ${stateTag('gutterBlame', false)}`, toggleKey: 'gutterBlame', toggleDefault: false },
+        { label: `$(symbol-method) Toggle Authorship CodeLens ${stateTag('codeLens', false)}`, toggleKey: 'codeLens', toggleDefault: false },
+        { label: `$(history) Toggle Source Control History View ${stateTag('scmHistoryView', true)}`, toggleKey: 'scmHistoryView', toggleDefault: true },
+        { label: '', kind: vscode.QuickPickItemKind.Separator },
+        { label: '$(git-commit) Open Canvas Commit Graph', command: 'deepgit.openCommitGraph' },
+        { label: '$(graph-line) View Active File History', command: 'deepgit.openVisualFileHistory' },
+        { label: '$(list-selection) View Selected Line History', command: 'deepgit.viewLineHistory' },
+        { label: '$(search) Search Workspace Symbol History', command: 'deepgit.searchSymbolHistory' },
+        { label: '$(type-hierarchy-sub) Open Dependency Graph', command: 'deepgit.openDependencyGraph' },
+        { label: '$(git-merge) Open 3-Way Merge Conflict Editor', command: 'deepgit.openMergeConflictEditor' },
+        { label: '$(git-pull-request) Open Interactive PR Reviewer', command: 'deepgit.openPrReviewer' },
+        { label: '$(list-ordered) Open Interactive Rebase Preview', command: 'deepgit.openInteractiveRebasePreview' },
+        { label: '', kind: vscode.QuickPickItemKind.Separator },
+        { label: '$(archive) Stash Working Changes', command: 'deepgit.stashSave' },
+        { label: '$(git-compare) Check Branch Conflicts (merge-tree)', command: 'deepgit.checkMergeConflicts' },
+        { label: '$(sparkle) Generate Commit Message (AI)', command: 'deepgit.aiGenerateCommitMessage' },
+        { label: `$(plug) Configure AI & Subscription (${aiMode})`, command: 'deepgit.configureAI' }
+      ];
+
+      const pick = await vscode.window.showQuickPick(items, {
+        title: 'DeepGit: Switch Views, Overlays & Workflows',
+        placeHolder: 'Pick a DeepGit view to open or an overlay/feature to toggle...'
+      });
+      if (!pick) return;
+      if (pick.toggleKey) {
+        const nextVal = !cfg.get<boolean>(pick.toggleKey, Boolean(pick.toggleDefault));
+        await cfg.update(pick.toggleKey, nextVal, true);
+        refreshAll();
+      } else if (pick.command) {
+        await vscode.commands.executeCommand(pick.command);
+      }
     }),
     vscode.commands.registerCommand('deepgit.refreshViews', refreshAll)
   );

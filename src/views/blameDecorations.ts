@@ -340,7 +340,11 @@ async function buildBlameHoverMarkdown(
   md.isTrusted = true;
 
   if (info.isUncommitted) {
-    md.appendMarkdown(`**DeepGit** · Uncommitted working-tree changes`);
+    md.appendMarkdown(
+      `**DeepGit** · Uncommitted working-tree changes\n\n` +
+        `[Generate AI Commit Message](command:deepgit.aiGenerateCommitMessage) · ` +
+        `[Open 3-Way Conflict Editor](command:deepgit.openMergeConflictEditor)`
+    );
     return md;
   }
 
@@ -349,12 +353,18 @@ async function buildBlameHoverMarkdown(
   const relPath = path.relative(repoPath, fsPath).replace(/\\/g, '/');
   const diffArgs = encodeURIComponent(JSON.stringify([{ hash: info.hash, filePath: relPath }]));
   const graphArgs = encodeURIComponent(JSON.stringify([{ hash: info.hash }]));
+  const copyArgs = encodeURIComponent(
+    JSON.stringify([{ payload: { hash: info.hash, shortHash: info.hash.slice(0, 7) } }])
+  );
 
   md.appendMarkdown(
     `**${info.author}** · ${info.relativeTime} · \`${info.hash}\` *(engine: ${engineUsed})*\n\n` +
       `${linkedSummary}\n\n` +
-      `[Open in Commit Graph](command:deepgit.openCommitGraph?${graphArgs}) · ` +
-      `[Inspect Commit Diff](command:deepgit.openCommitFileDiff?${diffArgs})`
+      `[$(git-commit) Commit Graph](command:deepgit.openCommitGraph?${graphArgs}) · ` +
+      `[$(diff) Commit Diff](command:deepgit.openCommitFileDiff?${diffArgs}) · ` +
+      `[$(graph-line) File History](command:deepgit.openVisualFileHistory) · ` +
+      `[$(list-selection) Line History](command:deepgit.viewLineHistory) · ` +
+      `[$(copy) Copy SHA](command:deepgit.copyCommitHash?${copyArgs})`
   );
   return md;
 }

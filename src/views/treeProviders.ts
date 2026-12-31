@@ -188,8 +188,9 @@ export class BranchesWorktreesProvider implements vscode.TreeDataProvider<DeepGi
             b.ahead > 0 || b.behind > 0 ? ` ↑${b.ahead} ↓${b.behind}` : '';
           return new DeepGitTreeItem(b.name, vscode.TreeItemCollapsibleState.None, {
             description: `${b.target}${track}${b.isCurrent ? ' (HEAD)' : ''}`,
+            tooltip: `${b.name} -> ${b.target}${track}`,
             icon: b.isCurrent ? 'check' : b.isRemote ? 'cloud' : 'git-branch',
-            contextValue: 'branchItem',
+            contextValue: b.isCurrent ? 'currentBranchItem' : 'branchItem',
             payload: b
           });
         });
@@ -260,9 +261,15 @@ export class ReflogStashesProvider implements vscode.TreeDataProvider<DeepGitTre
           (s) =>
             new DeepGitTreeItem(s.message, vscode.TreeItemCollapsibleState.None, {
               description: `${s.selector} · ${s.hash}`,
+              tooltip: `${s.selector} (${s.hash}) — Click to inspect in Commit Graph`,
               icon: 'archive',
               contextValue: 'stashItem',
-              payload: s
+              payload: s,
+              command: {
+                command: 'deepgit.openCommitGraph',
+                title: 'Inspect Stash in Commit Graph',
+                arguments: [{ hash: s.hash }]
+              }
             })
         );
       }

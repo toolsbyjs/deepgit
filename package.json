@@ -2,7 +2,7 @@
   "name": "deepgit",
   "displayName": "DeepGit",
   "description": "Free, open-source, Rust-powered Git visualization, archaeology, Canvas Commit Graph, Interactive Rebase, Subscription + BYOK AI, and direct PR workflows for VS Code.",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "publisher": "deepgit",
   "license": "MIT",
   "icon": "resources/icon.png",
@@ -130,7 +130,8 @@
       },
       {
         "command": "deepgit.toggleInlineBlame",
-        "title": "DeepGit: Toggle Inline Blame"
+        "title": "DeepGit: Toggle Inline Blame",
+        "icon": "$(comment)"
       },
       {
         "command": "deepgit.toggleGutterHeatmap",
@@ -221,9 +222,76 @@
         "icon": "$(copy)"
       },
       {
+        "command": "deepgit.fileRevisionPrev",
+        "title": "DeepGit: Previous Commit Revision of File",
+        "icon": "$(chevron-left)"
+      },
+      {
+        "command": "deepgit.fileRevisionNext",
+        "title": "DeepGit: Next Commit Revision of File",
+        "icon": "$(chevron-right)"
+      },
+      {
+        "command": "deepgit.checkoutBranch",
+        "title": "DeepGit: Checkout Branch",
+        "icon": "$(check)"
+      },
+      {
+        "command": "deepgit.createBranchFromItem",
+        "title": "DeepGit: Create Branch From..."
+      },
+      {
+        "command": "deepgit.mergeBranchIntoCurrent",
+        "title": "DeepGit: Merge Branch into Current"
+      },
+      {
+        "command": "deepgit.compareBranchWithHead",
+        "title": "DeepGit: Preview Merge Conflicts with HEAD"
+      },
+      {
+        "command": "deepgit.stashSave",
+        "title": "DeepGit: Stash Working Changes",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "deepgit.stashApply",
+        "title": "DeepGit: Apply Stash",
+        "icon": "$(debug-step-into)"
+      },
+      {
+        "command": "deepgit.stashPop",
+        "title": "DeepGit: Pop Stash"
+      },
+      {
+        "command": "deepgit.stashDrop",
+        "title": "DeepGit: Drop Stash"
+      },
+      {
+        "command": "deepgit.quickSwitch",
+        "title": "DeepGit: Switch Views, Overlays & Workflows",
+        "icon": "$(settings-gear)"
+      },
+      {
         "command": "deepgit.refreshViews",
         "title": "DeepGit: Refresh All Views",
         "icon": "$(refresh)"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "deepgit.editorSubmenu",
+        "label": "DeepGit",
+        "icon": "$(git-branch)"
+      },
+      {
+        "id": "deepgit.explorerSubmenu",
+        "label": "DeepGit",
+        "icon": "$(git-branch)"
+      },
+      {
+        "id": "deepgit.scmResourceSubmenu",
+        "label": "DeepGit",
+        "icon": "$(git-branch)"
       }
     ],
     "menus": {
@@ -236,6 +304,11 @@
         {
           "command": "deepgit.createWorktree",
           "when": "view == deepgit.branchesView",
+          "group": "navigation"
+        },
+        {
+          "command": "deepgit.stashSave",
+          "when": "view == deepgit.reflogView",
           "group": "navigation"
         },
         {
@@ -271,13 +344,63 @@
         },
         {
           "command": "deepgit.openCommitFromScm",
-          "when": "view == deepgit.scmHistoryView && viewItem == scmCommitItem",
-          "group": "inline"
+          "when": "view == deepgit.scmHistoryView && (viewItem == scmCommitItem || viewItem == scmFileCommitItem || viewItem == scmCommitFileItem)",
+          "group": "inline@1"
         },
         {
           "command": "deepgit.copyCommitHash",
-          "when": "view == deepgit.scmHistoryView && viewItem == scmCommitItem",
+          "when": "view == deepgit.scmHistoryView && (viewItem == scmCommitItem || viewItem == scmFileCommitItem || viewItem == scmCommitFileItem)",
+          "group": "inline@2"
+        },
+        {
+          "command": "deepgit.openCommitFileDiff",
+          "when": "view == deepgit.scmHistoryView && (viewItem == scmFileCommitItem || viewItem == scmCommitFileItem)"
+        },
+        {
+          "command": "deepgit.openVisualFileHistory",
+          "when": "view == deepgit.scmHistoryView && (viewItem == scmFileCommitItem || viewItem == scmCommitFileItem)"
+        },
+        {
+          "command": "deepgit.openCommitFromScm",
+          "when": "view == deepgit.reflogView && (viewItem == reflogItem || viewItem == stashItem)"
+        },
+        {
+          "command": "deepgit.copyCommitHash",
+          "when": "view == deepgit.reflogView && (viewItem == reflogItem || viewItem == stashItem)"
+        },
+        {
+          "command": "deepgit.openPrReviewer",
+          "when": "view == deepgit.prView && viewItem == pullRequest"
+        },
+        {
+          "command": "deepgit.checkoutBranch",
+          "when": "view == deepgit.branchesView && viewItem == branchItem",
           "group": "inline"
+        },
+        {
+          "command": "deepgit.createBranchFromItem",
+          "when": "view == deepgit.branchesView && (viewItem == branchItem || viewItem == currentBranchItem)"
+        },
+        {
+          "command": "deepgit.mergeBranchIntoCurrent",
+          "when": "view == deepgit.branchesView && viewItem == branchItem"
+        },
+        {
+          "command": "deepgit.compareBranchWithHead",
+          "when": "view == deepgit.branchesView && viewItem == branchItem"
+        },
+        {
+          "command": "deepgit.stashApply",
+          "when": "view == deepgit.reflogView && viewItem == stashItem",
+          "group": "inline"
+        },
+        {
+          "command": "deepgit.stashPop",
+          "when": "view == deepgit.reflogView && viewItem == stashItem"
+        },
+        {
+          "command": "deepgit.stashDrop",
+          "when": "view == deepgit.reflogView && viewItem == stashItem"
         }
       ],
       "scm/title": [
@@ -294,33 +417,357 @@
           "group": "navigation"
         }
       ],
-      "editor/context": [
+      "editor/title": [
+        {
+          "command": "deepgit.fileRevisionPrev",
+          "when": "resourceScheme == file || resourceScheme == deepgit-rev",
+          "group": "navigation@1"
+        },
+        {
+          "command": "deepgit.fileRevisionNext",
+          "when": "resourceScheme == file || resourceScheme == deepgit-rev",
+          "group": "navigation@2"
+        },
         {
           "command": "deepgit.openVisualFileHistory",
+          "when": "resourceScheme == file",
+          "group": "navigation@3"
+        },
+        {
+          "command": "deepgit.toggleInlineBlame",
+          "when": "resourceScheme == file",
+          "group": "navigation@4"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "deepgit.editorSubmenu",
           "group": "9_deepgit@1"
+        }
+      ],
+      "editor/lineNumber/context": [
+        {
+          "submenu": "deepgit.editorSubmenu",
+          "group": "9_deepgit@1"
+        }
+      ],
+      "deepgit.editorSubmenu": [
+        {
+          "command": "deepgit.quickSwitch",
+          "group": "0_switch@1"
+        },
+        {
+          "command": "deepgit.openVisualFileHistory",
+          "group": "1_history@1"
         },
         {
           "command": "deepgit.viewLineHistory",
-          "group": "9_deepgit@2"
+          "group": "1_history@2"
         },
         {
           "command": "deepgit.searchSymbolHistory",
-          "group": "9_deepgit@3"
+          "group": "1_history@3"
+        },
+        {
+          "command": "deepgit.fileRevisionPrev",
+          "group": "1_history@4"
+        },
+        {
+          "command": "deepgit.fileRevisionNext",
+          "group": "1_history@5"
+        },
+        {
+          "command": "deepgit.toggleInlineBlame",
+          "group": "2_overlays@1"
+        },
+        {
+          "command": "deepgit.toggleGutterHeatmap",
+          "group": "2_overlays@2"
+        },
+        {
+          "command": "deepgit.toggleGutterBlame",
+          "group": "2_overlays@3"
+        },
+        {
+          "command": "deepgit.toggleCodeLens",
+          "group": "2_overlays@4"
+        },
+        {
+          "command": "deepgit.openCommitGraph",
+          "group": "3_git@1"
+        },
+        {
+          "command": "deepgit.openDependencyGraph",
+          "group": "3_git@2"
+        },
+        {
+          "command": "deepgit.openMergeConflictEditor",
+          "group": "3_git@3"
+        },
+        {
+          "command": "deepgit.checkMergeConflicts",
+          "group": "3_git@4"
+        },
+        {
+          "command": "deepgit.createWorktree",
+          "group": "3_git@5"
+        },
+        {
+          "command": "deepgit.stashSave",
+          "group": "3_git@6"
+        },
+        {
+          "command": "deepgit.applyPatchFromClipboard",
+          "group": "3_git@7"
+        },
+        {
+          "command": "deepgit.openPrReviewer",
+          "group": "4_workflows@1"
+        },
+        {
+          "command": "deepgit.openInteractiveRebasePreview",
+          "group": "4_workflows@2"
+        },
+        {
+          "command": "deepgit.aiGenerateCommitMessage",
+          "group": "4_workflows@3"
+        },
+        {
+          "command": "deepgit.configureAI",
+          "group": "4_workflows@4"
+        },
+        {
+          "command": "deepgit.refreshViews",
+          "group": "4_workflows@5"
         }
       ],
       "explorer/context": [
         {
+          "submenu": "deepgit.explorerSubmenu",
+          "group": "9_deepgit@1"
+        }
+      ],
+      "deepgit.explorerSubmenu": [
+        {
+          "command": "deepgit.quickSwitch",
+          "group": "0_switch@1"
+        },
+        {
           "command": "deepgit.openVisualFileHistory",
           "when": "!explorerResourceIsFolder",
-          "group": "9_deepgit@1"
+          "group": "1_history@1"
         },
         {
           "command": "deepgit.viewFolderHistory",
           "when": "explorerResourceIsFolder",
-          "group": "9_deepgit@2"
+          "group": "1_history@2"
+        },
+        {
+          "command": "deepgit.fileRevisionPrev",
+          "when": "!explorerResourceIsFolder",
+          "group": "1_history@3"
+        },
+        {
+          "command": "deepgit.fileRevisionNext",
+          "when": "!explorerResourceIsFolder",
+          "group": "1_history@4"
+        },
+        {
+          "command": "deepgit.toggleInlineBlame",
+          "group": "2_overlays@1"
+        },
+        {
+          "command": "deepgit.toggleGutterHeatmap",
+          "group": "2_overlays@2"
+        },
+        {
+          "command": "deepgit.toggleGutterBlame",
+          "group": "2_overlays@3"
+        },
+        {
+          "command": "deepgit.toggleCodeLens",
+          "group": "2_overlays@4"
+        },
+        {
+          "command": "deepgit.openCommitGraph",
+          "group": "3_git@1"
+        },
+        {
+          "command": "deepgit.openDependencyGraph",
+          "group": "3_git@2"
+        },
+        {
+          "command": "deepgit.searchSymbolHistory",
+          "group": "3_git@3"
+        },
+        {
+          "command": "deepgit.openMergeConflictEditor",
+          "when": "!explorerResourceIsFolder",
+          "group": "3_git@4"
+        },
+        {
+          "command": "deepgit.checkMergeConflicts",
+          "group": "3_git@5"
+        },
+        {
+          "command": "deepgit.createWorktree",
+          "group": "3_git@6"
+        },
+        {
+          "command": "deepgit.stashSave",
+          "group": "3_git@7"
+        },
+        {
+          "command": "deepgit.applyPatchFromClipboard",
+          "group": "3_git@8"
+        },
+        {
+          "command": "deepgit.openPrReviewer",
+          "group": "4_workflows@1"
+        },
+        {
+          "command": "deepgit.openInteractiveRebasePreview",
+          "group": "4_workflows@2"
+        },
+        {
+          "command": "deepgit.aiGenerateCommitMessage",
+          "group": "4_workflows@3"
+        },
+        {
+          "command": "deepgit.configureAI",
+          "group": "4_workflows@4"
+        },
+        {
+          "command": "deepgit.refreshViews",
+          "group": "4_workflows@5"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "submenu": "deepgit.scmResourceSubmenu",
+          "group": "9_deepgit@1"
+        }
+      ],
+      "scm/resourceFolder/context": [
+        {
+          "submenu": "deepgit.scmResourceSubmenu",
+          "group": "9_deepgit@1"
+        }
+      ],
+      "deepgit.scmResourceSubmenu": [
+        {
+          "command": "deepgit.quickSwitch",
+          "group": "0_switch@1"
+        },
+        {
+          "command": "deepgit.openVisualFileHistory",
+          "group": "1_history@1"
+        },
+        {
+          "command": "deepgit.fileRevisionPrev",
+          "group": "1_history@2"
+        },
+        {
+          "command": "deepgit.fileRevisionNext",
+          "group": "1_history@3"
+        },
+        {
+          "command": "deepgit.openMergeConflictEditor",
+          "group": "2_git@1"
+        },
+        {
+          "command": "deepgit.openCommitGraph",
+          "group": "2_git@2"
+        },
+        {
+          "command": "deepgit.openDependencyGraph",
+          "group": "2_git@3"
+        },
+        {
+          "command": "deepgit.checkMergeConflicts",
+          "group": "2_git@4"
+        },
+        {
+          "command": "deepgit.stashSave",
+          "group": "2_git@5"
+        },
+        {
+          "command": "deepgit.applyPatchFromClipboard",
+          "group": "2_git@6"
+        },
+        {
+          "command": "deepgit.toggleInlineBlame",
+          "group": "3_overlays@1"
+        },
+        {
+          "command": "deepgit.toggleGutterHeatmap",
+          "group": "3_overlays@2"
+        },
+        {
+          "command": "deepgit.toggleGutterBlame",
+          "group": "3_overlays@3"
+        },
+        {
+          "command": "deepgit.toggleCodeLens",
+          "group": "3_overlays@4"
+        },
+        {
+          "command": "deepgit.aiGenerateCommitMessage",
+          "group": "4_workflows@1"
+        },
+        {
+          "command": "deepgit.openPrReviewer",
+          "group": "4_workflows@2"
+        },
+        {
+          "command": "deepgit.openInteractiveRebasePreview",
+          "group": "4_workflows@3"
+        },
+        {
+          "command": "deepgit.configureAI",
+          "group": "4_workflows@4"
+        },
+        {
+          "command": "deepgit.refreshViews",
+          "group": "4_workflows@5"
         }
       ]
     },
+    "keybindings": [
+      {
+        "command": "deepgit.quickSwitch",
+        "key": "alt+g alt+s"
+      },
+      {
+        "command": "deepgit.toggleInlineBlame",
+        "key": "alt+g alt+b",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "deepgit.openVisualFileHistory",
+        "key": "alt+g alt+h",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "deepgit.viewLineHistory",
+        "key": "alt+g alt+l",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "deepgit.openCommitGraph",
+        "key": "alt+g alt+g"
+      },
+      {
+        "command": "deepgit.fileRevisionPrev",
+        "key": "alt+g [",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "deepgit.fileRevisionNext",
+        "key": "alt+g ]",
+        "when": "editorTextFocus"
+      }
+    ],
     "configuration": {
       "title": "DeepGit",
       "properties": {

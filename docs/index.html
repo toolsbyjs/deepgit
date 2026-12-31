@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DeepGit v0.6.0 — Open-Source Rust-Powered Git Extension for VS Code</title>
+  <title>DeepGit v0.8.0 — Open-Source Rust-Powered Git Extension for VS Code</title>
   <meta name="description" content="Complete developer documentation, architecture infographics, JSON-RPC spec, AI subscription & BYOK guide, contribution guide, and MIT licensing for DeepGit." />
   <style>
     :root {
@@ -330,7 +330,7 @@
         <path d="M6 9v6M9 6h4a5 5 0 0 1 5 2" stroke="#93a4be" stroke-width="2" stroke-linecap="round"/>
       </svg>
       <span>DeepGit</span>
-      <span class="badge badge-cyan">v0.6.0</span>
+      <span class="badge badge-cyan">v0.8.0</span>
       <span class="badge badge-green">MIT</span>
     </div>
     <div class="topbar-spacer"></div>
@@ -358,7 +358,7 @@
       </div>
       <div class="nav-group">
         <div class="nav-title">Developer API</div>
-        <a class="nav-link" href="#commands">Commands (29)</a>
+        <a class="nav-link" href="#commands">Commands (40)</a>
         <a class="nav-link" href="#configuration">Configuration (19)</a>
         <a class="nav-link" href="#rpc-protocol">Rust JSON-RPC Spec (43)</a>
       </div>
@@ -750,16 +750,16 @@
 
       <!-- COMMANDS TABLE -->
       <section id="commands">
-        <h2>9. Command Reference (29 Commands)</h2>
+        <h2>9. Command Reference (40 Commands &amp; 7 Keybindings)</h2>
         <div class="table-wrap">
           <table class="searchable-table">
             <thead>
               <tr><th>Command ID</th><th>Title</th><th>Surface</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>deepgit.openCommitGraph</code></td><td>DeepGit: Open Commit Graph</td><td>Command Palette, SCM Title, View Title</td></tr>
-              <tr><td><code>deepgit.openVisualFileHistory</code></td><td>DeepGit: View File History</td><td>Editor Context, Explorer Context, Sidebar</td></tr>
-              <tr><td><code>deepgit.viewLineHistory</code></td><td>DeepGit: View Line History</td><td>Editor Context, Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.openCommitGraph</code></td><td>DeepGit: Open Commit Graph</td><td>Command Palette, SCM Title, View Title, <code>Alt+G Alt+G</code></td></tr>
+              <tr><td><code>deepgit.openVisualFileHistory</code></td><td>DeepGit: View File History</td><td>Editor Title, Context Menus, <code>Alt+G Alt+H</code></td></tr>
+              <tr><td><code>deepgit.viewLineHistory</code></td><td>DeepGit: View Line History</td><td>Editor Context, Sidebar, <code>Alt+G Alt+L</code></td></tr>
               <tr><td><code>deepgit.viewFolderHistory</code></td><td>DeepGit: View Folder History</td><td>Explorer Context (Folders)</td></tr>
               <tr><td><code>deepgit.openInteractiveRebasePreview</code></td><td>DeepGit: Open Interactive Rebase Layout Preview</td><td>Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.openMergeConflictEditor</code></td><td>DeepGit: Open 3-Way Merge Conflict Editor</td><td>SCM Title, CodeLens, Sidebar</td></tr>
@@ -767,7 +767,7 @@
               <tr><td><code>deepgit.openDependencyGraph</code></td><td>DeepGit: Open Dependency Graph</td><td>Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.searchSymbolHistory</code></td><td>DeepGit: Search Workspace Symbol History</td><td>Editor Context, Command Palette</td></tr>
               <tr><td><code>deepgit.openPrReviewer</code></td><td>DeepGit: Open Interactive PR Reviewer</td><td>PR Hub, Sidebar, Command Palette</td></tr>
-              <tr><td><code>deepgit.toggleInlineBlame</code></td><td>DeepGit: Toggle Inline Blame</td><td>Sidebar, Command Palette</td></tr>
+              <tr><td><code>deepgit.toggleInlineBlame</code></td><td>DeepGit: Toggle Inline Blame</td><td>Editor Title, Sidebar, <code>Alt+G Alt+B</code></td></tr>
               <tr><td><code>deepgit.toggleGutterHeatmap</code></td><td>DeepGit: Toggle Gutter Heatmap</td><td>Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.toggleGutterBlame</code></td><td>DeepGit: Toggle Gutter File Blame</td><td>Sidebar, Command Palette</td></tr>
               <tr><td><code>deepgit.toggleCodeLens</code></td><td>DeepGit: Toggle Authorship CodeLens</td><td>Command Palette</td></tr>
@@ -784,8 +784,19 @@
               <tr><td><code>deepgit.checkoutPrWorktree</code></td><td>DeepGit: Open PR in Worktree</td><td>Pull Request Context Menu</td></tr>
               <tr><td><code>deepgit.openCommitFileDiff</code></td><td>DeepGit: Open Commit File Diff</td><td>Hover Links, SCM History</td></tr>
               <tr><td><code>deepgit.openCommitFromScm</code></td><td>DeepGit: Open Commit in Graph</td><td>Source Control DeepGit History</td></tr>
-              <tr><td><code>deepgit.copyCommitHash</code></td><td>DeepGit: Copy Commit Hash</td><td>Source Control DeepGit History</td></tr>
-              <tr><td><code>deepgit.refreshViews</code></td><td>DeepGit: Refresh All Views</td><td>View Title</td></tr>
+              <tr><td><code>deepgit.copyCommitHash</code></td><td>DeepGit: Copy Commit Hash</td><td>Source Control DeepGit History, Hover Links</td></tr>
+              <tr><td><code>deepgit.fileRevisionPrev</code></td><td>DeepGit: Previous Commit Revision of File</td><td>Editor Title, <code>Alt+G [</code></td></tr>
+              <tr><td><code>deepgit.fileRevisionNext</code></td><td>DeepGit: Next Commit Revision of File</td><td>Editor Title, <code>Alt+G ]</code></td></tr>
+              <tr><td><code>deepgit.checkoutBranch</code></td><td>DeepGit: Checkout Branch</td><td>Branches Inline Action</td></tr>
+              <tr><td><code>deepgit.createBranchFromItem</code></td><td>DeepGit: Create Branch From...</td><td>Branches Context Menu</td></tr>
+              <tr><td><code>deepgit.mergeBranchIntoCurrent</code></td><td>DeepGit: Merge Branch into Current</td><td>Branches Context Menu</td></tr>
+              <tr><td><code>deepgit.compareBranchWithHead</code></td><td>DeepGit: Preview Merge Conflicts with HEAD</td><td>Branches Context Menu</td></tr>
+              <tr><td><code>deepgit.stashSave</code></td><td>DeepGit: Stash Working Changes</td><td>Reflog &amp; Stashes Title</td></tr>
+              <tr><td><code>deepgit.stashApply</code></td><td>DeepGit: Apply Stash</td><td>Stash Inline Action</td></tr>
+              <tr><td><code>deepgit.stashPop</code></td><td>DeepGit: Pop Stash</td><td>Stash Context Menu</td></tr>
+              <tr><td><code>deepgit.stashDrop</code></td><td>DeepGit: Drop Stash</td><td>Stash Context Menu</td></tr>
+              <tr><td><code>deepgit.quickSwitch</code></td><td>DeepGit: Switch Views, Overlays &amp; Workflows</td><td>All Right-Click Submenus, <code>Alt+G Alt+S</code></td></tr>
+              <tr><td><code>deepgit.refreshViews</code></td><td>DeepGit: Refresh All Views</td><td>View Title, Context Submenus</td></tr>
             </tbody>
           </table>
         </div>
@@ -885,8 +896,8 @@ cargo test --manifest-path rust/Cargo.toml
 npm run package:vsix
 
 # Install into VS Code, Insiders, Cursor, or specific Profiles:
-code --install-extension deepgit-0.6.0.vsix --force
-code --profile "Work" --install-extension deepgit-0.6.0.vsix --force</pre>
+code --install-extension deepgit-0.8.0.vsix --force
+code --profile "Work" --install-extension deepgit-0.8.0.vsix --force</pre>
         </div>
 
         <div class="callout callout-warn">
@@ -964,7 +975,7 @@ code --profile "Work" --install-extension deepgit-0.6.0.vsix --force</pre>
               <tr><th>Component</th><th>Version</th><th>License</th><th>Role</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>deepgit</code> &amp; <code>deepgit-core</code></td><td><code>0.6.0</code></td><td>MIT</td><td>Extension host, Canvas webviews &amp; Rust sidecar</td></tr>
+              <tr><td><code>deepgit</code> &amp; <code>deepgit-core</code></td><td><code>0.8.0</code></td><td>MIT</td><td>Extension host, Canvas webviews &amp; Rust sidecar</td></tr>
               <tr><td><code>gix</code> (gitoxide)</td><td><code>0.91.0</code></td><td>MIT OR Apache-2.0</td><td>Pure-Rust Git discovery, blame &amp; object layer</td></tr>
               <tr><td><code>serde</code> &amp; <code>serde_json</code></td><td><code>1.0</code></td><td>MIT OR Apache-2.0</td><td>Typed JSON-RPC serialization</td></tr>
               <tr><td><code>esbuild</code></td><td><code>0.24.0</code></td><td>MIT</td><td>Extension &amp; browser bundle compiler (dev)</td></tr>

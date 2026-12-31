@@ -15,6 +15,7 @@ export class CommitGraphPanel {
   private static current: CommitGraphPanel | undefined;
   private readonly panel: vscode.WebviewPanel;
   private disposables: vscode.Disposable[] = [];
+  private pendingFocusHash: string | undefined;
 
   private constructor(
     private readonly extensionUri: vscode.Uri,
@@ -55,20 +56,20 @@ export class CommitGraphPanel {
   ): void {
     if (CommitGraphPanel.current) {
       CommitGraphPanel.current.repoPath = repoPath;
+      CommitGraphPanel.current.pendingFocusHash = focusHash;
       CommitGraphPanel.current.panel.reveal(vscode.ViewColumn.One);
       void CommitGraphPanel.current.loadGraph({});
-      if (focusHash) {
-        void CommitGraphPanel.current.panel.webview.postMessage({ type: 'focusCommit', hash: focusHash });
-      }
       return;
     }
-    CommitGraphPanel.current = new CommitGraphPanel(
+    const created = new CommitGraphPanel(
       extensionUri,
       client,
       aiService,
       repoPath,
       onRepoMutated
     );
+    created.pendingFocusHash = focusHash;
+    CommitGraphPanel.current = created;
   }
 
   private async handleMessage(msg: {
@@ -455,6 +456,11 @@ export class CommitGraphPanel {
         skip: opts.skip ?? 0,
         append: Boolean(opts.append)
       });
+      if (this.pendingFocusHash && !opts.append) {
+        const hash = this.pendingFocusHash;
+        this.pendingFocusHash = undefined;
+        void this.panel.webview.postMessage({ type: 'focusCommit', hash });
+      }
     } catch (err) {
       void this.panel.webview.postMessage({
         type: 'graphData',
